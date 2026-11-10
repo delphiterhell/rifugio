@@ -41,7 +41,7 @@ document.addEventListener('click', e => {
 new IntersectionObserver(([v]) => window.scena3D?.pausa(!v.isIntersecting)).observe(scena);
 
 // testata: trasparente sul paesaggio, su carta chiara sopra le sezioni
-new IntersectionObserver(([v]) => testata.classList.toggle('solida', !v.isIntersecting), { rootMargin: '-72px 0px 0px 0px' }).observe(scena);
+new IntersectionObserver(([v]) => testata.classList.toggle('solida', !v.isIntersecting), { rootMargin: '-80px 0px 0px 0px' }).observe(scena);   // 80 > 72 di scroll-padding: arrivando da un link la testata e' gia' solida
 
 // voce attiva nella navigazione
 const voci = [...document.querySelectorAll('.voci a')];

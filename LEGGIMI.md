@@ -1,4 +1,32 @@
-# Rifugio Mulaz: prototipo web (Three.js)
+# Rifugio delle Cime: sito con esplorazione 3D (Three.js)
+
+Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
+
+## Sito (v0.7)
+
+La copia di sicurezza della v0.6 è in `Web_Prototipo_backup_v0.6`. GLB, terreno, rocce, atmosfere, controlli e logica dell'esplorazione sono invariati.
+
+- **Identità:** il nome è Rifugio delle Cime (titolo, metadati e Open Graph, testata, caricamento, esplorazione). La quota è 2.570 m, come sull'insegna della foto dell'ingresso.
+- **Struttura:**
+  - la scena 3D è la prima schermata;
+  - sotto ci sono le sezioni Il rifugio, Le camere, La stube, Esperienze ("Vivere la montagna") e Come arrivare, poi il piè di pagina;
+  - la testata è trasparente sul paesaggio e diventa "carta" sopra le sezioni, evidenziando la voce attiva;
+  - su smartphone c'è un menu a pagina intera (Esc per chiudere, focus trattenuto).
+- **Convivenza tra le due modalità** (`sito.js`):
+  - **pagina:** rotella e dita scorrono il sito; sul canvas `touch-action: pan-y`, e i controlli 3D sono spenti;
+  - **esplorazione:** la pagina torna in cima e si blocca, rotella e dita guidano solo la camera.
+- **Prestazioni:**
+  - quando la scena esce dallo schermo il disegno si ferma (`scena3D.pausa`);
+  - le foto delle sezioni sono `loading="lazy"` con `srcset` 800/1600 px in WebP;
+  - nessuna libreria nuova.
+- **Pannello degli hotspot:** fotografia al vivo, etichetta "Ambiente 0n di 06", titolo e testo su carta chiara, chiusura circolare (anche con Esc).
+- **Immagini:**
+  - `foto/*-800.webp` sono le versioni ridotte;
+  - `foto/rifugio-tramonto*.webp` è un'immagine del modello 3D;
+  - le foto "Dettagli della sala" e "Panorami dolomitici" sono ancora segnaposto.
+- **Anteprime:** `anteprime/sito_*`.
+
+# Storico del prototipo
 
 Prima versione funzionante dell'architettura A, descritta in `LiDAR_Research\analisi\web\ARCHITETTURA_WEB_A.md`.
 
