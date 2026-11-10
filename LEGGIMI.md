@@ -1,0 +1,171 @@
+# Rifugio Mulaz: prototipo web (Three.js)
+
+Prima versione funzionante dell'architettura A, descritta in `LiDAR_Research\analisi\web\ARCHITETTURA_WEB_A.md`.
+
+## Avvio
+
+```
+node serve.mjs 5173
+```
+
+Poi apri http://localhost:5173. Serve Node.js e nessuna dipendenza. Three.js 0.169.0 viene caricato da cdn.jsdelivr.net, quindi è necessaria la connessione a internet.
+
+## Contenuto
+
+| File | Contenuto | Peso |
+|---|---|---|
+| `asset/rifugio_web.glb` | Rifugio semplificato (96.759 triangoli, texture 2K JPEG, Draco), 3 vetri della veranda (variante B approvata), pannelli delle finestre 12, 5, 6 e timpano sinistro, punti degli hotspot e della lampada del portico | 1,95 MB |
+| `asset/terreno_web.glb` | Terreno LiDAR Near v2: vicino ±152 m a passo 2 m (46k triangoli), lontano su tutta l'estensione a passo 8 m (121k triangoli) | 0,87 MB |
+| `asset/roccia_*_1k.jpg` | Marble Cliff 05 (Poly Haven), diffusa e normale, ridotte a 1K | 0,6 MB |
+| `index.html`, `main.js` | Scena, atmosfere, camera, hotspot, interfaccia | — |
+| `strumenti/` | Script Blender usati per l'esportazione (il GLB originale non viene modificato) | — |
+
+## Fotografie negli hotspot
+
+Le fotografie sono in `foto/` (WebP 1607×979, 0,36–0,46 MB ciascuna; copie dei file in `Mulaz_Cinematic`):
+- `terrazza.webp` → Terrazza e portico;
+- `stube.webp` → Stube;
+- `cameradaletto.webp` → Camere al primo piano;
+- `ingresso.webp` → Ingresso (attenzione: l'insegna nella foto dice "Rifugio delle Cime, m. 2570");
+- `solarium.webp` → Solarium;
+- `camerata.webp` (copia di `camerata2.webp`) → Camerata nel sottotetto.
+
+Si caricano solo quando si apre il pannello, con una breve dissolvenza, quindi il peso all'avvio non cambia. Tutti e sei gli hotspot hanno ora una fotografia. `serve.mjs` ora serve anche il tipo `.webp`.
+
+## Versione 0.6 (test): materiali del terreno
+
+La copia di sicurezza della v0.5 è in `Web_Prototipo_backup_v0.5`. Cambia solo lo shader del terreno in `ambiente.js`; GLB, rocce, camere, interfaccia e luci sono invariati.
+
+- **Classificazione:**
+  - le superfici sono distinte dalla pendenza della mesh LiDAR: pareti oltre ~45–50°, ghiaioni a 25–45°, ripiani sotto;
+  - dalla homepage circa il 43% del terreno lontano supera i 45°;
+  - i confini sono mossi da rumore a grande scala, e i ghiaioni sono "a lingue", non su tutti i pendii medi.
+- **Pareti:**
+  - proiezione triplanare con le due proiezioni verticali, per eliminare lo stiramento della texture proiettata dall'alto;
+  - dolomia più chiara e poco satura;
+  - strati orizzontali ondulati e fratture/colate verticali, letti da livelli di mipmap sfocati;
+  - la normal map stirata è attenuata.
+- **Ghiaioni:** più chiari e granulosi.
+- **Ripiani:** variazioni ampie di luminosità; una variazione cromatica calda/fredda ampia è applicata a tutto il terreno.
+- **Prestazioni** (GPU integrata, render sincronizzati, mediana):
+  - 1920×1080: homepage ~45 ms contro 39–40 ms della v0.5 (+12–15%); vista ravvicinata ~44 ms contro ~41 ms;
+  - 375×812: 20–21 ms contro 17–22 ms (misura rumorosa).
+- **Confronti:** `anteprime/v06_*`.
+
+## Versione 0.5 (test): distribuzione geologica delle rocce
+
+La copia di sicurezza della v0.4 è in `Web_Prototipo_backup_v0.4`.
+
+- **Cenge:** 42 gradini continui e irregolari lungo le curve di livello, in un'unica geometria.
+- **Affioramenti isolati:** 30.
+- **Massi caduti:** 130, simulati rotolando dalle pareti; parte è sui coni detritici, più grandi verso il piede.
+- **Pietre:** circa 430 (`InstancedMesh`).
+- **Ghiaioni:** chiari al piede delle pareti; ombre di contatto nelle maschere del terreno.
+- **Draw call:** affioramenti e massi in un `BatchedMesh` (una chiamata).
+- **Triangoli:** circa 26.700 in più.
+- **Confronti:** `anteprime/v05_*`.
+
+## Versione 0.4 (test): sentiero, massi e detriti
+
+La copia di sicurezza della v0.3 è in `Web_Prototipo_backup_v0.3`. GLB, texture, illuminazione, homepage e interfaccia sono invariati. Il test è contenuto in un file nuovo, `ambiente.js` (27 KB); `main.js` cambia di poche righe.
+
+- **Analisi:**
+  - fatta sulla griglia LiDAR a 2 m;
+  - il rifugio sta su un piccolo altopiano a circa 1 m di quota;
+  - a sud e a sud-est il terreno scende ripido verso una valle a −70 m;
+  - a nord-ovest salgono falde detritiche (27–40°) fino al piede delle pareti;
+  - dalla homepage la camera è all'altezza del rifugio, quindi il terreno entro 150 m si vede quasi radente: si leggono soprattutto la salita a nord-ovest e il fronte del rifugio.
+- **Sentiero:**
+  - il tracciato è stato calcolato sul terreno con una ricerca a pendenza limitata, poi addolcito e reso irregolare;
+  - tratto A, dalla valle a sud-est fino al fronte del rifugio: 257 m, 71 m di dislivello;
+  - tratto B, dal rifugio verso le falde a nord-ovest: 244 m, 51 m di dislivello;
+  - un breve raccordo porta ai gradini della terrazza;
+  - pendenza media 25–28%; su tratti di 4 m il 95% del percorso è sotto il 40% e il massimo è 49% (sentiero alpino EE);
+  - la traccia è larga 0,7–1,25 m, discontinua, più chiara e liscia del terreno, con il bordo appena più scuro;
+  - non c'è geometria nuova: è una maschera generata nel browser e letta dallo shader del terreno.
+- **Massi:**
+  - 72 su desktop, 48 su smartphone, in 4 forme generate (blocchi spaccati a facce piatte), una sola `InstancedMesh` per forma;
+  - si concentrano a gruppi al piede delle pareti e sulle falde, privilegiando le aree visibili dalla homepage e dall'esplorazione;
+  - entro 60 m dal rifugio sono alti al massimo 0,9 m, per non interferire con l'orbita della camera.
+- **Detriti:**
+  - 900 pietre su desktop, 420 su smartphone, in 3 forme;
+  - si trovano ai piedi dei massi (soprattutto a valle), in 28 accumuli sulle falde e lungo i bordi del sentiero.
+- **Materiali:**
+  - variazioni leggere: roccia compatta più scura sui pendii ripidi, ghiaione più chiaro e a grana fine, pietrisco attorno ai massi, ombra di contatto sotto i massi;
+  - tutte le variazioni restano dentro l'area del test (x da −152 a 72, z da −152 a 152), sfumate sui bordi: torre e pareti lontane sono identiche;
+  - è riusata la texture di roccia già presente, senza file nuovi.
+- **Prestazioni:**
+  - la costruzione all'avvio richiede circa 0,3 s su smartphone e 0,5–0,6 s su desktop in questo browser (una sola volta, durante il caricamento);
+  - il disegno costa 15 draw call e circa 35k triangoli in più (contando le ombre);
+  - il tempo di disegno resta paragonabile: homepage 33–38 ms contro 30–33 ms, esplorazione 39–40 ms in entrambi i casi (GPU integrata, 1920×1080, misure con sincronizzazione).
+- **Confronto:**
+  - `?senza-ambiente` nell'indirizzo carica la scena senza il test;
+  - `__mulaz.ambiente.mostra(false | true | 2)` lo spegne, lo riaccende o mostra la diagnostica delle zone;
+  - immagini prima/dopo in `anteprime/v04_*`.
+
+## Versione 0.3: sito editoriale
+
+La copia di sicurezza della v0.2 è in `Web_Prototipo_backup_v0.2`. GLB e texture sono identici (hash verificati); cambiano solo `index.html` e `main.js` (+4,3 KB in tutto).
+
+- **Stile:**
+  - testo avorio caldo, interfaccia antracite, accenti rame e sabbia molto discreti;
+  - titoli in Cormorant Garamond, testo e navigazione in Inter.
+- **Homepage:**
+  - orizzontale: camera bassa a ~80 m; torre del Pradidali intera contro il cielo, rifugio piccolo nel terzo inferiore destro, titolo a sinistra;
+  - verticale: titolo in alto, rifugio in basso, pulsante fisso in fondo;
+  - movimento iniziale di 75 s, quasi impercettibile, con curva sinusoidale.
+- **Testi:** "Pale di San Martino · 2.280 m", RIFUGIO MULAZ, "Un luogo sospeso tra le Dolomiti.", ESPLORA IL RIFUGIO. Compaiono in sequenza con una dissolvenza lenta.
+- **Esplorazione:**
+  - il titolo sfuma e la camera vola in 5,2 s alla vista dei 30 m (più vicina in verticale);
+  - curva smootherstep, rotazione interpolata e arco che evita il terreno;
+  - gli hotspot compaiono solo a questo punto.
+- **Distanza minima:** 12 m dal centro del rifugio, sia nell'orbita sia negli avvicinamenti agli hotspot (12,5 m).
+- **Hotspot:**
+  - punti avorio di 7 px (9 px su touch), senza numeri;
+  - area di tocco di 44 px;
+  - nome in corsivo al passaggio del mouse;
+  - spostati di lato in modo da non coprire finestre e porte.
+- **Interfaccia di esplorazione:** "— Rifugio Mulaz" in alto a sinistra torna alla homepage, "Ricentra" è in alto a destra, il selettore delle atmosfere è testuale con una sottolineatura rame.
+- **Accessibilità:** con `prefers-reduced-motion` animazioni e voli diventano quasi istantanei.
+
+## Versione 0.2: homepage cinematografica
+
+La copia di sicurezza della v0.1 funzionante è in `Web_Prototipo_backup_v0.1`.
+
+- **Homepage a tutto schermo:**
+  - lento avvicinamento di circa 32 s;
+  - in orizzontale la camera va da ~65 m a ~42 m dal rifugio: rifugio nel terzo inferiore destro, torre del Pradidali come sagoma contro il cielo;
+  - in verticale va da ~75 m a ~54 m: rifugio intero in basso, torre in alto;
+  - a fine movimento resta un respiro appena percettibile.
+- **Testi:** titolo RIFUGIO MULAZ, sottotitolo "Tra le pareti delle Dolomiti, lontano dal rumore.", pulsante ESPLORA IL RIFUGIO.
+- **ESPLORA IL RIFUGIO:** la camera si avvicina in 3,8 s, il titolo sfuma e compaiono hotspot, marchio e comandi (Vista iniziale, Home). In verticale la vista di esplorazione è più vicina (~19 m).
+- **Home:** riporta la camera all'inquadratura della homepage.
+- **Hotspot:** piccoli anelli con punto centrale e nome al passaggio del mouse.
+  - Su touch c'è un'area di tocco di 44 px invisibile; se due indicatori sono troppo vicini sullo schermo vengono allontanati.
+  - Logica e testi sono invariati.
+- **Atmosfere:** selettore discreto in basso a destra (centrato su smartphone).
+- **Diagnostica** (fps e triangoli): si attiva con `?diag` nell'indirizzo.
+- **Accessibilità:** rispetta `prefers-reduced-motion`; non ci sono librerie nuove (solo i font Google Cormorant Garamond e Inter).
+
+## Funzioni
+
+- **Tre atmosfere:** giorno, tramonto e ora blu, con transizione morbida di 1,8 s. Cambiano sole, cielo, nebbia, luce d'ambiente, esposizione, finestre, lampada del portico e bagliore.
+  - I valori di riferimento vengono dalle scene Unreal approvate.
+  - Giorno: sole a 210°/50°, come in Mulaz_26.
+  - Tramonto: sole a 245°/4°, come in Mulaz_27 2b.
+  - Ora blu: sole a −3,5°, come in Mulaz_28 B, con finestre e portico accesi.
+- **Avvicinamento iniziale:** volo automatico fino alla vista della Camera_Closeup_30m. Il pulsante "Vista iniziale" la ripristina.
+- **Orbita limitata:**
+  - distanza 9–60 m;
+  - azimut da −55° a +120° rispetto al sud;
+  - inclinazione 25–84°;
+  - la camera resta sempre sopra il terreno.
+- **Sei hotspot HTML** (terrazza, ingresso, stube, camere, sottotetto, solarium): si nascondono quando il rifugio li copre. Il clic avvicina la camera e apre un pannello con un segnaposto per le foto.
+- **Smartphone:** campo visivo adattato allo schermo verticale, risoluzione limitata a 1,5×, ombre a 1024 px, controlli touch.
+
+## Limiti noti (prossimi passi)
+
+1. **Luce in tempo reale:** le ombre delle montagne al tramonto non ci sono. La luce precalcolata in Cycles, prevista dall'architettura A, è il passo successivo.
+2. **Terreno:** la texture è proiettata dall'alto, quindi sulle pareti verticali si stira e la ripetizione si nota.
+3. **Contenuti:** le fotografie degli ambienti non esistono ancora; testi e foto sono segnaposto.
+4. **Compressione:** le texture non sono ancora compresse per la GPU (KTX2).

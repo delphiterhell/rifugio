@@ -1,0 +1,524 @@
+// Rifugio delle Cime (rifugio immaginario) - homepage cinematografica + esplorazione 3D (Three.js, architettura A; luce in tempo reale per ora).
+// Coordinate: metri, origine nel rifugio; x = est, y = alto, z = sud (asset esportati da Blender con Y in alto).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { creaAmbiente } from './ambiente.js';
+
+const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+const RIDUCI_MOTO = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = document.getElementById('scena');
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// ---------- atmosfere (valori di riferimento dalle scene Unreal approvate) ----------
+const ATMOSFERE = {
+  giorno: {
+    sole: { az: 210, el: 50, int: 3.0, col: '#fff2e2' },
+    cielo: { alto: '#2f63ab', orizzonte: '#bfd4ec', basso: '#8d9cb0', alone: '#fff6e0', aloneForza: 0.25 },
+    ambiente: { cielo: '#cfe0ff', suolo: '#7a7264', int: 1.15 },
+    nebbia: { col: '#b6c7da', vicino: 350, lontano: 2800 },
+    esposizione: 1.0, finestre: 0.0, portico: 0.0, bagliore: 0.0,
+  },
+  tramonto: {
+    sole: { az: 245, el: 4, int: 2.6, col: '#ffad72' },
+    cielo: { alto: '#2b4a82', orizzonte: '#efa878', basso: '#615f72', alone: '#ffb27a', aloneForza: 0.55 },
+    ambiente: { cielo: '#8fa5d6', suolo: '#574843', int: 0.65 },
+    nebbia: { col: '#b9978e', vicino: 260, lontano: 2300 },
+    esposizione: 1.15, finestre: 0.35, portico: 0.0, bagliore: 0.12,
+  },
+  orablu: {
+    sole: { az: 252, el: -3.5, int: 0.0, col: '#9db4ff' },
+    cielo: { alto: '#0b1733', orizzonte: '#3f5d92', basso: '#1a2133', alone: '#6a7fb8', aloneForza: 0.2 },
+    ambiente: { cielo: '#7493d6', suolo: '#1c2130', int: 0.62 },
+    nebbia: { col: '#2b3f66', vicino: 160, lontano: 1700 },
+    esposizione: 1.55, finestre: 1.0, portico: 1.0, bagliore: 0.5,
+  },
+};
+const DURATA_TRANSIZIONE = 1.8;
+
+// ---------- hotspot (logica e contenuti invariati; cambia solo la presentazione) ----------
+const HOTSPOT = {
+  hotspot_terrazza: { n: 1, titolo: 'Terrazza e portico', foto: 'foto/terrazza.webp', alt: 'La terrazza in legno con i tavoli, affacciata sulle pareti delle Dolomiti', testo: 'Tavoli all’aperto sotto il portico in legno, con vista sulle pareti delle Pale. Una piccola lampada si accende all’ora blu.' },
+  hotspot_ingresso: { n: 2, titolo: 'Ingresso', foto: 'foto/ingresso.webp', alt: 'La porta d’ingresso in legno nel muro di pietra, con una panca e i bastoncini da trekking', testo: 'L’ingresso principale si apre sotto il portico, al riparo dal vento.' },
+  hotspot_stube: { n: 3, titolo: 'Stube', foto: 'foto/stube.webp', alt: 'La stube in legno con la stufa e la finestra sulle montagne', testo: 'La sala in legno al piano terra, il cuore caldo del rifugio la sera.' },
+  hotspot_camere: { n: 4, titolo: 'Camere al primo piano', foto: 'foto/cameradaletto.webp', alt: 'Una camera con travi a vista, letto matrimoniale e finestre sulle cime', testo: 'Camere da due a quattro posti, affacciate sulla valle.' },
+  hotspot_sottotetto: { n: 5, titolo: 'Camerata nel sottotetto', foto: 'foto/camerata.webp', alt: 'La camerata con letti a castello sotto le travi del tetto e due finestre sulle cime', testo: 'Una camerata sotto le travi del tetto, con la piccola finestra del timpano.' },
+  hotspot_solarium: { n: 6, titolo: 'Solarium', foto: 'foto/solarium.webp', alt: 'Due sdraio sulla pedana in legno, al sole davanti alle cime', testo: 'La pedana in legno sul lato est, al sole del mattino.' },
+};
+
+// ---------- inquadrature (dallo studio di composizione) ----------
+const TARGET_BASE = V(1.7, 3.7, 1.9);           // portico
+const VISTA_30M = V(18.9, 7.0, 26.5);            // come Camera_Closeup_30m, appena piu' alta (inclinazione ~83 gradi, dentro i limiti dell'orbita)
+const verticale = () => innerWidth < innerHeight;
+// schermo verticale: stessa direzione ma piu' vicino (~19 m), cosi' il rifugio e gli hotspot non risultano minuscoli
+const vistaEsplorazione = () => verticale() ? VISTA_30M.clone().sub(TARGET_BASE).multiplyScalar(0.62).add(TARGET_BASE) : VISTA_30M.clone();
+function inquadraturaHome() {
+  // camera lontana (~80 m) e bassa: la torre del Pradidali entra intera contro il cielo, il rifugio resta piccolo ma
+  // riconoscibile nel terzo inferiore destro (orizzontale) o al centro in basso (verticale); spazio libero per il titolo.
+  // Il movimento e' di pochi metri in oltre un minuto: quasi impercettibile.
+  if (verticale()) return { p0: V(32.4, 3.2, 79.5), t0: V(-5.4, 29.6, -10.6), p1: V(30, 3, 74), t1: V(-6, 30, -12), fov: 64 };
+  const a = innerWidth / innerHeight;
+  const fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(38.5)) / a)), 40, 64);
+  return { p0: V(32.4, 2.3, 79.5), t0: V(-37.2, 36.6, -20.4), p1: V(30, 2.5, 74), t1: V(-38, 37, -22), fov };
+}
+function fovEsplorazione() {
+  const a = innerWidth / innerHeight, hfov = THREE.MathUtils.degToRad(58);
+  return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / a)), 40, 80);
+}
+const DURATA_HOME = RIDUCI_MOTO ? 0.1 : 75;      // avvicinamento iniziale lentissimo (secondi)
+const DISTANZA_MIN = 12;                         // distanza minima della camera dal punto osservato in esplorazione (m)
+
+// ---------- renderer, scena, camera ----------
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.info.autoReset = false;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x2b3f66, 160, 1700);
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 6000);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.copy(TARGET_BASE);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = DISTANZA_MIN;
+controls.maxDistance = 60;
+controls.minPolarAngle = THREE.MathUtils.degToRad(25);
+controls.maxPolarAngle = THREE.MathUtils.degToRad(88);
+controls.minAzimuthAngle = THREE.MathUtils.degToRad(-55);
+controls.maxAzimuthAngle = THREE.MathUtils.degToRad(120);
+controls.rotateSpeed = MOBILE ? 0.6 : 0.5;
+controls.zoomSpeed = 0.8;
+controls.enabled = false;
+
+// ---------- cielo a gradiente (anche sorgente dei riflessi) ----------
+const cieloMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {
+    alto: { value: new THREE.Color() }, orizzonte: { value: new THREE.Color() }, basso: { value: new THREE.Color() },
+    alone: { value: new THREE.Color() }, aloneForza: { value: 0 }, dirSole: { value: new THREE.Vector3(0, 1, 0) },
+  },
+  vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 alto, orizzonte, basso, alone; uniform float aloneForza; uniform vec3 dirSole; varying vec3 vDir;
+    void main(){
+      float h = vDir.y;
+      vec3 c = h > 0.0 ? mix(orizzonte, alto, pow(smoothstep(0.0, 0.55, h), 0.8)) : mix(orizzonte, basso, smoothstep(0.0, -0.25, h));
+      float s = max(dot(normalize(vDir), normalize(dirSole)), 0.0);
+      c += alone * aloneForza * (pow(s, 8.0) * 0.6 + pow(s, 64.0)) * smoothstep(-0.15, 0.05, h);
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+});
+const cielo = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), cieloMat);
+cielo.renderOrder = -1;
+scene.add(cielo);
+const cieloScena = new THREE.Scene();
+cieloScena.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), cieloMat));
+const pmrem = new THREE.PMREMGenerator(renderer);
+let envRT = null;
+function aggiornaRiflessi() {
+  const vecchio = envRT;
+  envRT = pmrem.fromScene(cieloScena, 0.02, 1, 1000);
+  scene.environment = envRT.texture;
+  if (vecchio) vecchio.dispose();
+}
+
+// ---------- luci ----------
+const ambiente = new THREE.HemisphereLight(0xffffff, 0x222222, 1);
+scene.add(ambiente);
+const sole = new THREE.DirectionalLight(0xffffff, 1);
+sole.castShadow = true;
+sole.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
+Object.assign(sole.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 600 });
+sole.shadow.bias = -0.0004;
+sole.shadow.normalBias = 0.04;
+sole.target.position.set(0, 2, 0);
+scene.add(sole, sole.target);
+const portico = new THREE.SpotLight(0xffb36b, 0, 9, THREE.MathUtils.degToRad(62), 0.6, 2);
+portico.castShadow = !MOBILE;
+portico.shadow.mapSize.set(512, 512);
+scene.add(portico, portico.target);
+
+// ---------- post-processing: bagliore leggero per finestre e lampada ----------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.5, 0.82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ---------- atmosfera: stato e transizioni ----------
+function dirSole(az, el) {
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el);
+  return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).normalize();
+}
+function statoDa(cfg) {
+  return {
+    dir: dirSole(cfg.sole.az, cfg.sole.el), soleInt: cfg.sole.el > 0 ? cfg.sole.int : 0, soleCol: new THREE.Color(cfg.sole.col),
+    alto: new THREE.Color(cfg.cielo.alto), orizzonte: new THREE.Color(cfg.cielo.orizzonte), basso: new THREE.Color(cfg.cielo.basso),
+    alone: new THREE.Color(cfg.cielo.alone), aloneForza: cfg.cielo.aloneForza,
+    ambCielo: new THREE.Color(cfg.ambiente.cielo), ambSuolo: new THREE.Color(cfg.ambiente.suolo), ambInt: cfg.ambiente.int,
+    nebbiaCol: new THREE.Color(cfg.nebbia.col), nebbiaVic: cfg.nebbia.vicino, nebbiaLon: cfg.nebbia.lontano,
+    esposizione: cfg.esposizione, finestre: cfg.finestre, portico: cfg.portico, bagliore: cfg.bagliore,
+  };
+}
+function interpola(a, b, t) {
+  const L = THREE.MathUtils.lerp;
+  return {
+    dir: a.dir.clone().lerp(b.dir, t).normalize(), soleInt: L(a.soleInt, b.soleInt, t), soleCol: a.soleCol.clone().lerp(b.soleCol, t),
+    alto: a.alto.clone().lerp(b.alto, t), orizzonte: a.orizzonte.clone().lerp(b.orizzonte, t), basso: a.basso.clone().lerp(b.basso, t),
+    alone: a.alone.clone().lerp(b.alone, t), aloneForza: L(a.aloneForza, b.aloneForza, t),
+    ambCielo: a.ambCielo.clone().lerp(b.ambCielo, t), ambSuolo: a.ambSuolo.clone().lerp(b.ambSuolo, t), ambInt: L(a.ambInt, b.ambInt, t),
+    nebbiaCol: a.nebbiaCol.clone().lerp(b.nebbiaCol, t), nebbiaVic: L(a.nebbiaVic, b.nebbiaVic, t), nebbiaLon: L(a.nebbiaLon, b.nebbiaLon, t),
+    esposizione: L(a.esposizione, b.esposizione, t), finestre: L(a.finestre, b.finestre, t), portico: L(a.portico, b.portico, t), bagliore: L(a.bagliore, b.bagliore, t),
+  };
+}
+const materialiFinestre = [];
+function applica(s) {
+  sole.position.copy(sole.target.position).addScaledVector(s.dir, 300);
+  sole.intensity = s.soleInt * Math.max(0, Math.min(1, s.dir.y * 12));
+  sole.color.copy(s.soleCol);
+  cieloMat.uniforms.alto.value.copy(s.alto); cieloMat.uniforms.orizzonte.value.copy(s.orizzonte); cieloMat.uniforms.basso.value.copy(s.basso);
+  cieloMat.uniforms.alone.value.copy(s.alone); cieloMat.uniforms.aloneForza.value = s.aloneForza; cieloMat.uniforms.dirSole.value.copy(s.dir);
+  ambiente.color.copy(s.ambCielo); ambiente.groundColor.copy(s.ambSuolo); ambiente.intensity = s.ambInt;
+  scene.fog.color.copy(s.nebbiaCol); scene.fog.near = s.nebbiaVic; scene.fog.far = s.nebbiaLon;
+  renderer.toneMappingExposure = s.esposizione;
+  for (const f of materialiFinestre) f.mat.emissiveIntensity = f.base * s.finestre * 4.0;
+  portico.intensity = s.portico * 6.0;
+  bloom.strength = s.bagliore;
+}
+let stato = statoDa(ATMOSFERE.orablu);
+let transizione = null;
+function scegliAtmosfera(nome, immediata = false) {
+  const a = statoDa(ATMOSFERE[nome]);
+  document.querySelectorAll('[data-atmosfera]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.atmosfera === nome)));
+  if (immediata) { stato = a; applica(stato); aggiornaRiflessi(); transizione = null; return; }
+  transizione = { da: stato, a, t0: performance.now() };
+}
+document.querySelectorAll('[data-atmosfera]').forEach(b => b.addEventListener('click', () => scegliAtmosfera(b.dataset.atmosfera)));
+
+// ---------- modalita': home -> volo -> esplora ----------
+const easing = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const morbido = t => t * t * t * (t * (6 * t - 15) + 10);          // smootherstep: velocita' e accelerazione nulle agli estremi
+const sinusoide = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
+let modo = 'carica';            // 'carica' | 'home' | 'volo' | 'esplora'
+let homeT0 = 0;
+let volo = null;
+const _m = new THREE.Matrix4(), _su = new THREE.Vector3(0, 1, 0);
+function orientamento(da, verso) { return new THREE.Quaternion().setFromRotationMatrix(_m.lookAt(da, verso, _su)); }
+// volo della camera: posizione con smootherstep e orientamento interpolato (slerp), cosi' la rotazione resta uniforme
+// anche quando il punto guardato cambia molto (nessuna sterzata brusca)
+function vola(posizione, target, durata, fov, fine) {
+  const p0 = camera.position.clone(), p1 = posizione.clone();
+  // il percorso non deve mai scendere sotto il terreno: arrivo alzato se serve e, lungo il tragitto, un arco morbido
+  // (sinusoide) invece delle correzioni improvvise del vincolo
+  const g1 = quotaTerreno(p1.x, p1.z);
+  if (g1 !== null && p1.y < g1 + 1.8) p1.y = g1 + 1.8;
+  let arco = 0;
+  for (let i = 1; i < 24; i++) {
+    const k = i / 24, x = THREE.MathUtils.lerp(p0.x, p1.x, k), z = THREE.MathUtils.lerp(p0.z, p1.z, k);
+    const g = quotaTerreno(x, z), y = THREE.MathUtils.lerp(p0.y, p1.y, k);
+    if (g !== null) arco = Math.max(arco, (g + 2.0 - y) / Math.sin(Math.PI * k));
+  }
+  volo = { p0, p1, arco: Math.max(0, arco), q0: camera.quaternion.clone(), q1: orientamento(p1, target),
+    t1p: target.clone(), f0: camera.fov, f1: fov ?? camera.fov, t0: performance.now(), durata: RIDUCI_MOTO ? 0.35 : durata, fine };
+  controls.enabled = false;
+}
+function entraEsplorazione() {
+  if (modo !== 'home') return;
+  modo = 'volo';
+  document.body.classList.add('in-volo');
+  vola(vistaEsplorazione(), TARGET_BASE, 5.2, fovEsplorazione(), () => {
+    modo = 'esplora';
+    document.body.classList.remove('in-volo');
+    document.body.classList.add('esplora');
+    controls.enabled = true;
+  });
+}
+function tornaHome() {
+  if (modo !== 'esplora') return;
+  chiudiPannello();
+  modo = 'volo';
+  document.body.classList.remove('esplora');
+  document.body.classList.add('in-volo');
+  const q = inquadraturaHome();
+  vola(q.p1, q.t1, 4.6, q.fov, () => {
+    modo = 'home'; homeT0 = performance.now() - DURATA_HOME * 1000;   // resta sull'inquadratura finale, con il lieve respiro
+    document.body.classList.remove('in-volo');
+  });
+}
+document.getElementById('esplora').addEventListener('click', entraEsplorazione);
+document.getElementById('btn-home').addEventListener('click', tornaHome);
+document.getElementById('btn-vista').addEventListener('click', () => {
+  if (modo !== 'esplora') return;
+  chiudiPannello(); modo = 'volo';
+  vola(vistaEsplorazione(), TARGET_BASE, 2.6, fovEsplorazione(), () => { modo = 'esplora'; controls.enabled = true; });
+});
+
+// camera della homepage: lento avvicinamento, poi un respiro appena percettibile
+function cameraHome(ora) {
+  const q = inquadraturaHome();
+  const t = Math.min(1, (ora - homeT0) / (DURATA_HOME * 1000)), k = sinusoide(t);
+  camera.position.lerpVectors(q.p0, q.p1, k);
+  controls.target.lerpVectors(q.t0, q.t1, k);
+  if (!RIDUCI_MOTO) {
+    // respiro lentissimo (periodi di 50-90 s, ampiezza di pochi decimetri) che entra gradualmente
+    const s = ora / 1000, w = THREE.MathUtils.smoothstep(t, 0.6, 1.0);
+    camera.position.x += Math.sin(s * 0.07) * 0.35 * w;
+    camera.position.y += Math.sin(s * 0.11 + 1.3) * 0.12 * w;
+  }
+  if (Math.abs(camera.fov - q.fov) > 0.01) { camera.fov = q.fov; camera.updateProjectionMatrix(); }
+  camera.lookAt(controls.target);
+}
+
+// ---------- caricamento ----------
+const manager = new THREE.LoadingManager();
+const barra = document.getElementById('caricamento-barra');
+manager.onProgress = (_u, caricati, totali) => { barra.style.width = `${Math.round(100 * caricati / Math.max(totali, 1))}%`; };
+const draco = new DRACOLoader(manager);
+draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/gltf/');
+const loader = new GLTFLoader(manager);
+loader.setDRACOLoader(draco);
+
+let terrenoVicino = null, terrenoLontano = null, rifugio = null, testAmbiente = null;
+const punti = {};
+function prepara(gltf) {
+  gltf.scene.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      const m = o.material;
+      if (m && m.name === 'terreno') {
+        m.color.setRGB(0.62, 0.64, 0.66);
+        m.roughness = 0.92; m.metalness = 0;
+        if (m.normalMap) m.normalScale.set(0.55, -0.55);
+        for (const t of [m.map, m.normalMap]) if (t) { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(0.6, 0.6); }
+        if (o.name.includes('vicino')) terrenoVicino = o;
+        if (o.name.includes('lontano')) { o.castShadow = false; terrenoLontano = o; }
+      }
+      if (m && m.name.startsWith('finestra_')) {
+        if (!materialiFinestre.find(f => f.mat === m)) materialiFinestre.push({ mat: m, base: m.emissiveIntensity || 1 });
+        o.castShadow = false;
+      }
+      if (m && m.name === 'vetro_veranda') { m.transparent = true; m.depthWrite = false; m.envMapIntensity = 1.0; o.castShadow = false; o.renderOrder = 2; }
+      if (o.name === 'rifugio') rifugio = o;
+    } else if (o.name && (o.name.startsWith('hotspot_') || o.name === 'luce_portico')) {
+      punti[o.name] = o.getWorldPosition(new THREE.Vector3());
+      // solo presentazione: gli indicatori stanno accanto a finestre e porta, non sopra
+      const scarto = { hotspot_stube: [0.9, 0, 0], hotspot_camere: [0.9, 0, 0], hotspot_sottotetto: [0.85, 0, 0], hotspot_ingresso: [-1.3, 0.2, 0] }[o.name];
+      if (scarto) punti[o.name].add(V(...scarto));
+    }
+  });
+  scene.add(gltf.scene);
+}
+
+const q0 = inquadraturaHome();
+camera.position.copy(q0.p0); controls.target.copy(q0.t0); camera.fov = q0.fov; camera.updateProjectionMatrix(); camera.lookAt(q0.t0);
+
+Promise.all([loader.loadAsync('asset/terreno_web.glb'), loader.loadAsync('asset/rifugio_web.glb')]).then(([ter, rif]) => {
+  prepara(ter); prepara(rif);
+  // test ambientale v0.4: sentiero, massi e detriti nell'area visibile dalla homepage (?senza-ambiente per il confronto)
+  if (terrenoVicino && !new URLSearchParams(location.search).has('senza-ambiente')) testAmbiente = creaAmbiente({ scene, terreno: terrenoVicino, terrenoLontano, mobile: MOBILE, vedute: [
+    { p: inquadraturaHome().p1, t: inquadraturaHome().t1, campo: 52 }, { p: VISTA_30M, t: TARGET_BASE, campo: 62 }] });
+  if (punti.luce_portico) {
+    portico.position.copy(punti.luce_portico);
+    portico.target.position.copy(punti.luce_portico).add(V(0, -2.0, 1.0));
+  }
+  creaHotspot();
+  scegliAtmosfera('orablu', true);
+  modo = 'home'; homeT0 = performance.now();
+  document.getElementById('caricamento').classList.add('finito');
+  setTimeout(() => document.body.classList.add('pronto'), RIDUCI_MOTO ? 0 : 700);   // il titolo compare con dissolvenza
+}).catch(err => {
+  document.getElementById('caricamento-testo').textContent = 'Impossibile caricare la scena: ' + err.message;
+  console.error(err);
+});
+
+// ---------- hotspot HTML ----------
+const contHot = document.getElementById('hotspot');
+const elementiHot = [];
+function creaHotspot() {
+  for (const [chiave, info] of Object.entries(HOTSPOT)) {
+    const p = punti[chiave];
+    if (!p) continue;
+    const b = document.createElement('button');
+    b.className = 'hotspot'; b.type = 'button';
+    b.innerHTML = `<i></i><span>${info.titolo}</span>`;
+    b.setAttribute('aria-label', info.titolo);
+    b.addEventListener('click', () => apriHotspot(chiave));
+    contHot.appendChild(b);
+    elementiHot.push({ chiave, el: b, pos: p, visibile: true });
+  }
+}
+const pannello = document.getElementById('pannello');
+function apriHotspot(chiave) {
+  if (modo !== 'esplora') return;
+  const info = HOTSPOT[chiave], p = punti[chiave];
+  document.getElementById('p-titolo').textContent = info.titolo;
+  document.getElementById('p-testo').textContent = info.testo;
+  const etichetta = document.getElementById('p-etichetta');
+  if (etichetta) etichetta.textContent = `Ambiente ${String(info.n).padStart(2, '0')} di ${String(Object.keys(HOTSPOT).length).padStart(2, '0')}`;
+  // fotografia dell'ambiente, caricata solo all'apertura del pannello (nessun peso in piu' all'avvio);
+  // versione da 800 px o da 1600 px secondo lo schermo
+  const foto = document.getElementById('p-foto');
+  foto.replaceChildren();
+  foto.classList.toggle('con-foto', !!info.foto);
+  if (info.foto) {
+    const img = new Image(), base = info.foto.replace(/\.webp$/, '');
+    img.alt = info.alt || info.titolo; img.decoding = 'async';
+    img.onload = () => img.classList.add('caricata');
+    img.sizes = '(max-aspect-ratio: 1/1) 100vw, 440px';
+    img.srcset = `${base}-800.webp 800w, ${base}.webp 1606w`;
+    img.src = info.foto;
+    foto.append(img);
+  } else {
+    foto.textContent = 'Fotografie in preparazione';
+  }
+  pannello.hidden = false;
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const dest = p.clone().addScaledVector(dir, DISTANZA_MIN + 0.5);
+  dest.y = Math.max(dest.y, p.y + 1.5);
+  // schermo verticale: il pannello occupa la meta' bassa, quindi il punto va inquadrato nella parte alta
+  const mira = verticale() ? p.clone().add(V(0, -3.2, 0)) : p;
+  if (verticale()) dest.y += -3.2;
+  modo = 'volo';
+  vola(dest, mira, 2.6, undefined, () => { modo = 'esplora'; controls.enabled = true; });
+}
+function chiudiPannello() { pannello.hidden = true; }
+document.getElementById('chiudi').addEventListener('click', chiudiPannello);
+addEventListener('keydown', e => { if (e.key === 'Escape') chiudiPannello(); });
+
+const proj = new THREE.Vector3();
+const ray = new THREE.Raycaster();
+let fotogramma = 0;
+function aggiornaHotspot() {
+  const attivi = document.body.classList.contains('esplora');
+  const w = innerWidth, h = innerHeight;
+  const controllaOcclusione = rifugio && fotogramma % 12 === 0;
+  for (const hs of elementiHot) {
+    if (!attivi) { hs.el.tabIndex = -1; continue; }
+    proj.copy(hs.pos).project(camera);
+    const dietro = proj.z > 1;
+    hs.el.hidden = dietro;
+    if (dietro) continue;
+    hs.sx = (proj.x * 0.5 + 0.5) * w; hs.sy = (-proj.y * 0.5 + 0.5) * h;
+    if (controllaOcclusione) {
+      const d = camera.position.distanceTo(hs.pos);
+      ray.set(camera.position, hs.pos.clone().sub(camera.position).normalize());
+      ray.far = d - 0.6;
+      hs.visibile = ray.intersectObject(rifugio, false).length === 0;
+      hs.el.classList.toggle('nascosto', !hs.visibile);
+    }
+    hs.el.tabIndex = hs.visibile ? 0 : -1;
+  }
+  if (!attivi) return;
+  // solo presentazione: se due indicatori sullo schermo sono troppo vicini li allontana un poco,
+  // cosi' le aree di tocco (44 px) non si sovrappongono
+  const vis = elementiHot.filter(hs => !hs.el.hidden && hs.visibile);
+  const MIN = 40;
+  for (let passo = 0; passo < 3; passo++) {
+    for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+      const a = vis[i], b = vis[j];
+      let dx = b.sx - a.sx, dy = b.sy - a.sy; const d = Math.hypot(dx, dy);
+      if (d >= MIN) continue;
+      if (d < 0.01) { dx = 1; dy = 0; } else { dx /= d; dy /= d; }
+      const s = (MIN - d) / 2;
+      a.sx -= dx * s; a.sy -= dy * s; b.sx += dx * s; b.sy += dy * s;
+    }
+  }
+  for (const hs of elementiHot) {
+    if (hs.el.hidden || hs.sx === undefined) continue;
+    hs.el.style.transform = `translate(${hs.sx}px, ${hs.sy}px) translate(-50%, -50%)`;
+  }
+}
+
+// ---------- vincolo: la camera resta sopra il terreno ----------
+const giu = new THREE.Raycaster();
+// quota del suolo (terreno vicino e basamento del rifugio) sotto un punto: usata solo quando si calcola un volo
+function quotaTerreno(x, z) {
+  const ogg = [terrenoVicino, rifugio].filter(Boolean);
+  if (!ogg.length) return null;
+  giu.set(V(x, 500, z), V(0, -1, 0));
+  const hit = giu.intersectObjects(ogg, false)[0];
+  return hit ? hit.point.y : null;
+}
+function tieniSopraTerreno() {
+  if (!terrenoVicino) return;
+  giu.set(V(camera.position.x, 500, camera.position.z), V(0, -1, 0));
+  const hit = giu.intersectObject(terrenoVicino, false)[0];
+  if (hit && camera.position.y < hit.point.y + 1.6) camera.position.y = hit.point.y + 1.6;
+}
+
+// ---------- ciclo di disegno ----------
+const diag = document.getElementById('diagnostica');
+diag.hidden = !new URLSearchParams(location.search).has('diag');
+let tPrec = performance.now(), fpsMedia = 60;
+renderer.setAnimationLoop(ciclo);
+function ciclo() {
+  const ora = performance.now();
+  const dt = (ora - tPrec) / 1000; tPrec = ora;
+  fpsMedia = fpsMedia * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
+
+  if (transizione) {
+    const t = Math.min(1, (ora - transizione.t0) / (DURATA_TRANSIZIONE * 1000));
+    stato = interpola(transizione.da, transizione.a, easing(t));
+    applica(stato);
+    if (t >= 1) { transizione = null; aggiornaRiflessi(); }
+  }
+  if (volo) {
+    const t = Math.min(1, (ora - volo.t0) / (volo.durata * 1000)), k = morbido(t);
+    camera.position.lerpVectors(volo.p0, volo.p1, k);
+    camera.position.y += volo.arco * Math.sin(Math.PI * k);
+    camera.quaternion.slerpQuaternions(volo.q0, volo.q1, k);
+    camera.fov = THREE.MathUtils.lerp(volo.f0, volo.f1, k); camera.updateProjectionMatrix();
+    if (t >= 1) { controls.target.copy(volo.t1p); camera.lookAt(volo.t1p); const fine = volo.fine; volo = null; if (fine) fine(); }
+  } else if (modo === 'home') {
+    cameraHome(ora);
+  } else if (modo === 'esplora') {
+    controls.update();
+  }
+  tieniSopraTerreno();
+  cielo.position.copy(camera.position);
+  renderer.info.reset();
+  composer.render();
+  aggiornaHotspot();
+  fotogramma++;
+  if (!diag.hidden && fotogramma % 30 === 0) {
+    const i = renderer.info.render;
+    diag.textContent = `${fpsMedia.toFixed(0)} fps · ${(i.triangles / 1000).toFixed(0)}k tri · ${i.calls} draw`;
+  }
+}
+
+// accesso per la diagnostica dalla console del browser (solo prototipo)
+window.__mulaz = { scene, camera, controls, renderer, materialiFinestre, portico, scegliAtmosfera, punti, entraEsplorazione, tornaHome, ciclo, get modo() { return modo; }, composer, get ambiente() { return testAmbiente; },
+  saltaIntro() { homeT0 = performance.now() - DURATA_HOME * 1000; } };
+
+// pagina: quando la scena 3D esce dallo schermo (scorrendo verso le sezioni) il disegno si ferma; mai durante l'esplorazione
+let inPausa = false;
+window.scena3D = {
+  get modo() { return modo; },
+  pausa(si) {
+    si = !!si && modo === 'home';
+    if (si === inPausa) return;
+    inPausa = si; tPrec = performance.now();
+    renderer.setAnimationLoop(si ? null : ciclo);
+  },
+};
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  if (modo === 'esplora') camera.fov = fovEsplorazione();
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight, false);
+  composer.setSize(innerWidth, innerHeight);
+});

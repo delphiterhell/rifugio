@@ -1,0 +1,6 @@
+# file di sistema ed editor
+Thumbs.db
+desktop.ini
+.DS_Store
+*.tmp
+node_modules/
