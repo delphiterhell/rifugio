@@ -45,15 +45,19 @@
   html, body { margin: 0; background: var(--antracite); color: var(--avorio); font-family: var(--sans); font-weight: 300;
     -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   /* durante l'esplorazione 3D (e con il menu aperto) la pagina resta ferma: rotella e dita guidano solo la camera */
-  html.bloccato, html.bloccato body { overflow: hidden; overscroll-behavior: none; }
+  /* il blocco va solo sulla radice: overflow su body creerebbe un nuovo contenitore di scorrimento e sgancerebbe lo sticky del tour */
+  html.bloccato { overflow: hidden; overscroll-behavior: none; }
   img { display: block; max-width: 100%; }
   a { color: inherit; }
   button { font: inherit; color: inherit; }
   :focus-visible { outline: 1px solid var(--sabbia); outline-offset: 5px; }
   .solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  /* ---------- scena 3D: la prima schermata ---------- */
-  .scena-3d { position: relative; height: var(--h3d); min-height: 480px; overflow: hidden; background: var(--antracite); }
+  /* ---------- tour 3D: sezione alta 3,5 schermate (2,5 di percorso), scena sticky a tutto schermo ----------
+     Nessun antenato ha overflow o transform: il body scorre normalmente e lo sticky resta agganciato per tutto il percorso.
+     --p (0-1) e' il progresso del tour, aggiornato da sito.js durante lo scorrimento. */
+  .tour { --p: 0; position: relative; height: calc(var(--h3d) * 3.5); background: var(--antracite); }
+  .tour-sticky { position: sticky; top: 0; height: var(--h3d); min-height: 480px; overflow: hidden; }
   #scena { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .velo { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 2.4s var(--lento);
     background:
@@ -103,7 +107,7 @@
 
   /* ---------- hero ---------- */
   .hero { position: absolute; z-index: 3; left: var(--spazio); top: 50%; transform: translateY(-46%); max-width: min(620px, 48vw);
-    transition: opacity 1.6s var(--lento), transform 1.8s var(--lento); }
+    opacity: clamp(0, calc(1 - var(--p) * 6), 1); transition: transform 1.8s var(--lento); }
   .hero > * { opacity: 0; transform: translateY(10px); }
   body.pronto .hero > * { animation: comparsa 2.4s var(--lento) forwards; }
   body.pronto .hero .occhiello { animation-delay: 0.3s; }
@@ -127,15 +131,44 @@
   .esplora-btn:hover .freccia { width: 38px; }
   body.esplora .hero, body.in-volo .hero { opacity: 0; transform: translateY(calc(-46% + 14px)); pointer-events: none; }
 
-  /* invito a scorrere: la seconda modalita' (le sezioni fotografiche) */
-  .scorri { position: absolute; z-index: 3; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-    display: inline-flex; flex-direction: column; align-items: center; gap: 12px; min-height: 44px; text-decoration: none;
-    font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--avorio-2); opacity: 0; transition: opacity 1.6s var(--lento) 3.2s, color 0.4s; }
+  /* invito a scorrere: sparisce appena il tour comincia */
+  .scorri { position: absolute; z-index: 3; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none;
+    font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--avorio-2); opacity: 0; transition: opacity 1.6s var(--lento) 3.2s; }
   .scorri::after { content: ""; width: 1px; height: 34px; background: linear-gradient(var(--avorio-3), transparent); animation: goccia 2.8s var(--lento) infinite; transform-origin: top; }
   @keyframes goccia { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
-  .scorri:hover { color: var(--avorio); }
-  body.pronto .scorri { opacity: 1; }
-  body.esplora .scorri, body.in-volo .scorri { opacity: 0; pointer-events: none; transition-delay: 0s; }
+  body.pronto .scorri { opacity: clamp(0, calc(1 - var(--p) * 10), 1); transition: none; }
+  body.esplora .scorri, body.in-volo .scorri { opacity: 0; }
+
+  /* salta il tour: discreto ma sempre visibile durante il percorso */
+  .salta { position: absolute; z-index: 4; left: var(--spazio); bottom: max(22px, env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 12px;
+    min-height: 44px; text-decoration: none; font-size: 10px; font-weight: 400; letter-spacing: 0.3em; text-transform: uppercase; color: var(--avorio-2);
+    opacity: 0; transition: opacity 0.6s var(--lento), color 0.4s; }
+  .salta::after { content: ""; width: 1px; height: 14px; background: currentColor; }
+  .salta:hover { color: var(--avorio); }
+  body.pronto .salta { opacity: 1; }
+  html.arrivato .salta, body.esplora .salta, body.in-volo .salta { opacity: 0; pointer-events: none; }
+
+  /* avanzamento del tour: una linea sottile sul bordo destro */
+  .avanzamento { position: absolute; z-index: 3; right: clamp(16px, 3vw, 44px); top: 50%; width: 1px; height: 120px; margin-top: -60px; background: var(--avorio-4);
+    opacity: 0; transition: opacity 1s var(--lento); }
+  .avanzamento i { position: absolute; inset: 0; background: var(--rame); transform: scaleY(var(--p)); transform-origin: top; }
+  body.pronto .avanzamento { opacity: 1; }
+  body.esplora .avanzamento, body.in-volo .avanzamento { opacity: 0; }
+
+  /* arrivo: alla fine del percorso, l'invito a entrare negli ambienti (oppure a continuare) */
+  .arrivo { position: absolute; z-index: 3; left: var(--spazio); bottom: clamp(28px, 5vh, 56px); max-width: 420px;
+    opacity: clamp(0, calc((var(--p) - 0.86) * 8), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.86) * 8), 1)) * 16px)); pointer-events: none; }
+  html.arrivato .arrivo { pointer-events: auto; }
+  body.esplora .arrivo, body.in-volo .arrivo { opacity: 0; pointer-events: none; }
+  .arrivo .occhiello { margin-bottom: 16px; }
+  .arrivo h2 { margin: 0 0 14px; font-family: var(--serif); font-weight: 300; font-size: clamp(32px, 3vw, 46px); line-height: 1.05; color: var(--avorio); }
+  .arrivo-testo { margin: 0 0 28px; font-size: 15px; line-height: 1.7; color: var(--avorio-2); }
+  .arrivo .azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
+  .continua { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-size: 10.5px; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--avorio-2); transition: color 0.4s; }
+  .continua::after { content: "↓"; letter-spacing: 0; }
+  .continua:hover { color: var(--avorio); }
 
   /* ---------- navigazione in esplorazione: solo il ritorno e un ricentra discreto ---------- */
   .nav { position: fixed; z-index: 5; top: max(18px, env(safe-area-inset-top)); left: clamp(16px, 3vw, 44px); right: clamp(16px, 3vw, 44px);
@@ -149,7 +182,7 @@
   .nav .ricentra { font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; }
 
   /* ---------- selettore atmosfere ---------- */
-  .atmosfere { position: absolute; z-index: 3; right: clamp(16px, 3vw, 44px); bottom: max(22px, env(safe-area-inset-bottom)); display: flex; align-items: center;
+  .atmosfere { position: absolute; z-index: 4; right: clamp(16px, 3vw, 44px); bottom: max(22px, env(safe-area-inset-bottom)); display: flex; align-items: center;
     padding: 0 6px; background: var(--antracite-vetro); backdrop-filter: blur(8px); border: 1px solid rgba(239,232,220,0.08);
     opacity: 0; transition: opacity 1.6s var(--lento) 2.6s; }
   body.pronto .atmosfere { opacity: 1; }
@@ -217,16 +250,17 @@
 
   /* ================= sezioni editoriali ================= */
   .contenuti { background: var(--carta); color: var(--inchiostro); }
-  .sezione { position: relative; padding: clamp(96px, 13vw, 200px) var(--spazio); }
-  .griglia { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2.2vw, 36px); max-width: 1480px; margin: 0 auto; }
-  .numero { display: flex; align-items: center; gap: 14px; margin: 0 0 28px; font-size: 10.5px; font-weight: 400; letter-spacing: 0.32em; text-transform: uppercase; color: var(--rame-scuro); }
+  /* proporzioni editoriali: titoli 36-60 px, testo 16-17,5 px, spazi generosi ma non a tutta schermata */
+  .sezione { position: relative; padding: clamp(72px, 8vw, 128px) var(--spazio); }
+  .griglia { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); max-width: 1280px; margin: 0 auto; }
+  .numero { display: flex; align-items: center; gap: 14px; margin: 0 0 22px; font-size: 10.5px; font-weight: 400; letter-spacing: 0.32em; text-transform: uppercase; color: var(--rame-scuro); }
   .numero::before { content: ""; width: 28px; height: 1px; background: var(--rame); }
-  .sezione h2 { margin: 0; font-family: var(--serif); font-weight: 300; font-size: clamp(42px, 5.4vw, 88px); line-height: 1.0; letter-spacing: -0.005em; text-wrap: balance; }
+  .sezione h2 { margin: 0; font-family: var(--serif); font-weight: 300; font-size: clamp(36px, 3.8vw, 60px); line-height: 1.06; letter-spacing: -0.003em; text-wrap: balance; }
   .sezione h2 em { font-style: italic; }
-  .sezione h3 { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; font-size: clamp(24px, 2vw, 30px); line-height: 1.15; }
-  .sezione p { margin: 0; font-size: 15.5px; line-height: 1.85; color: var(--inchiostro-2); max-width: 34em; }
-  .sezione p + p { margin-top: 1.1em; }
-  .apertura { font-family: var(--serif); font-size: clamp(21px, 1.7vw, 26px) !important; line-height: 1.5 !important; color: var(--inchiostro) !important; font-weight: 300; }
+  .sezione h3 { margin: 0 0 10px; font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 1.7vw, 26px); line-height: 1.2; }
+  .sezione p { margin: 0; font-size: clamp(16px, 1.15vw, 17.5px); line-height: 1.75; color: var(--inchiostro-2); max-width: 36em; }
+  .sezione p + p { margin-top: 1em; }
+  .apertura { font-family: var(--serif); font-size: clamp(19px, 1.45vw, 21px) !important; line-height: 1.5 !important; color: var(--inchiostro) !important; font-weight: 300; }
   .didascalia { margin-top: 14px !important; font-size: 11px !important; letter-spacing: 0.08em; line-height: 1.5 !important; color: var(--inchiostro-3) !important; }
   figure { margin: 0; }
   .immagine { position: relative; overflow: hidden; background: var(--pietra); }
@@ -246,53 +280,53 @@
 
   /* 01 il rifugio */
   #rifugio .intro { grid-column: 1 / span 5; align-self: center; }
-  #rifugio .intro h2 { margin-bottom: 40px; }
-  #rifugio .ritratto { grid-column: 7 / span 6; }
-  #rifugio .ritratto .immagine { aspect-ratio: 4 / 5; }
+  #rifugio .intro h2 { margin-bottom: 28px; }
+  #rifugio .ritratto { grid-column: 7 / span 5; }
+  #rifugio .ritratto .immagine { aspect-ratio: 4 / 5; max-height: min(620px, 74vh); }
   #rifugio .ritratto img { object-position: 28% 50%; }
-  #rifugio .panorama { grid-column: 1 / -1; margin-top: clamp(80px, 11vw, 170px); }
-  #rifugio .panorama .immagine { aspect-ratio: 21 / 9; }
+  #rifugio .panorama { grid-column: 1 / -1; margin-top: clamp(64px, 7vw, 112px); }
+  #rifugio .panorama .immagine { aspect-ratio: 21 / 9; max-height: 68vh; }
   #rifugio .panorama img { object-position: 50% 62%; }
-  #rifugio .citazione { grid-column: 3 / span 8; margin-top: clamp(64px, 8vw, 120px); text-align: center; }
-  #rifugio .citazione blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(26px, 2.6vw, 42px); line-height: 1.3; color: var(--inchiostro); text-wrap: balance; }
+  #rifugio .citazione { grid-column: 3 / span 8; margin-top: clamp(48px, 5vw, 80px); text-align: center; }
+  #rifugio .citazione blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(24px, 2.1vw, 34px); line-height: 1.32; color: var(--inchiostro); text-wrap: balance; }
 
   /* 02 le camere: composizione sfalsata */
   #camere { background: var(--pietra); }
-  #camere .titolo { grid-column: 1 / span 7; margin-bottom: clamp(56px, 7vw, 100px); }
-  #camere .principale { grid-column: 1 / span 8; }
-  #camere .principale .immagine { aspect-ratio: 3 / 2; }
-  #camere .nota-1 { grid-column: 9 / span 4; align-self: end; padding-bottom: 8px; }
-  #camere .seconda { grid-column: 5 / span 8; grid-row: 4; margin-top: clamp(72px, 9vw, 140px); }
-  #camere .seconda .immagine { aspect-ratio: 16 / 10; }
-  #camere .nota-2 { grid-column: 1 / span 3; grid-row: 4; align-self: start; margin-top: clamp(72px, 9vw, 140px); padding-top: 10px; }
+  #camere .titolo { grid-column: 1 / span 7; margin-bottom: clamp(40px, 4.5vw, 64px); }
+  #camere .principale { grid-column: 1 / span 7; }
+  #camere .principale .immagine { aspect-ratio: 3 / 2; max-height: 64vh; }
+  #camere .nota-1 { grid-column: 9 / span 4; align-self: end; padding-bottom: 6px; }
+  #camere .seconda { grid-column: 6 / span 7; grid-row: 4; margin-top: clamp(56px, 6vw, 96px); }
+  #camere .seconda .immagine { aspect-ratio: 16 / 10; max-height: 60vh; }
+  #camere .nota-2 { grid-column: 1 / span 4; grid-row: 4; align-self: start; margin-top: clamp(56px, 6vw, 96px); padding-top: 8px; }
 
   /* 03 la stube: fotografia al vivo su legno scuro */
   #stube { background: var(--legno); color: var(--avorio); padding-left: 0; padding-right: 0; padding-top: 0; }
-  #stube .copertina { position: relative; height: min(92vh, 62vw); min-height: 420px; }
+  #stube .copertina { position: relative; height: min(78vh, 52vw); min-height: 380px; }
   #stube .copertina .immagine { position: absolute; inset: 0; }
   #stube .copertina::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(20,17,15,0.86) 0%, rgba(20,17,15,0.2) 46%, rgba(20,17,15,0) 70%); pointer-events: none; }
   #stube .copertina .titolo { position: absolute; z-index: 1; left: var(--spazio); right: var(--spazio); bottom: clamp(40px, 6vw, 88px); }
   #stube .numero { color: var(--sabbia); }
   #stube h2 { color: var(--avorio); max-width: 12em; }
-  #stube .corpo { padding: clamp(72px, 9vw, 140px) var(--spazio) 0; }
-  #stube .corpo .testo { grid-column: 2 / span 5; }
+  #stube .corpo { padding: clamp(56px, 6vw, 96px) var(--spazio) 0; }
+  #stube .corpo .testo { grid-column: 2 / span 5; align-self: center; }
   #stube .corpo p { color: rgba(239,232,220,0.72); }
   #stube .corpo .apertura { color: var(--avorio) !important; }
   #stube .corpo .dettaglio { grid-column: 8 / span 4; }
-  #stube .corpo .dettaglio .immagine { aspect-ratio: 4 / 5; }
+  #stube .corpo .dettaglio .immagine { aspect-ratio: 1 / 1; max-height: 56vh; }
   #stube .segnaposto { background: linear-gradient(160deg, #3a332d, #2a2521); color: rgba(239,232,220,0.6); }
   #stube .didascalia { color: rgba(239,232,220,0.45) !important; }
 
   /* 04 vivere la montagna */
   #esperienze .titolo { grid-column: 1 / span 6; }
-  #esperienze .titolo p { margin-top: 32px; }
-  #esperienze .terrazza { grid-column: 1 / span 7; margin-top: clamp(64px, 8vw, 120px); }
-  #esperienze .terrazza .immagine { aspect-ratio: 4 / 3; }
-  #esperienze .solarium { grid-column: 9 / span 4; margin-top: clamp(150px, 18vw, 300px); }
-  #esperienze .solarium .immagine { aspect-ratio: 3 / 4; }
+  #esperienze .titolo p { margin-top: 24px; }
+  #esperienze .terrazza { grid-column: 1 / span 7; margin-top: clamp(48px, 5.5vw, 88px); }
+  #esperienze .terrazza .immagine { aspect-ratio: 3 / 2; max-height: 62vh; }
+  #esperienze .solarium { grid-column: 9 / span 4; margin-top: clamp(110px, 12vw, 200px); }
+  #esperienze .solarium .immagine { aspect-ratio: 4 / 5; max-height: 58vh; }
   #esperienze .solarium img { object-position: 38% 50%; }
-  #esperienze .panorami { grid-column: 3 / span 10; margin-top: clamp(80px, 10vw, 150px); }
-  #esperienze .panorami .immagine { aspect-ratio: 21 / 9; }
+  #esperienze .panorami { grid-column: 3 / span 8; margin-top: clamp(56px, 6vw, 96px); }
+  #esperienze .panorami .immagine { aspect-ratio: 21 / 9; max-height: 50vh; }
 
   /* 05 come arrivare */
   #arrivare { background: var(--antracite); color: var(--avorio); }
@@ -312,21 +346,24 @@
   /* ---------- schermi verticali ---------- */
   @media (max-aspect-ratio: 1/1) {
     .velo { background: linear-gradient(180deg, rgba(17,19,22,0.62) 0%, rgba(17,19,22,0.12) 32%, rgba(17,19,22,0) 52%, rgba(17,19,22,0.55) 100%); }
-    .hero { left: 28px; right: 28px; top: max(96px, calc(env(safe-area-inset-top) + 76px)); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 62px);
-      transform: none; max-width: none; text-align: center; }
+    .tour { height: calc(var(--h3d) * 3); }
+    .hero { left: 28px; right: 28px; top: max(96px, calc(env(safe-area-inset-top) + 76px)); transform: none; max-width: none; text-align: center; }
     body.esplora .hero, body.in-volo .hero { transform: translateY(12px); }
     .occhiello { margin-bottom: 20px; font-size: 10px; letter-spacing: 0.32em; }
     .occhiello::before { display: none; }
     .hero h1 { font-size: clamp(38px, 11vw, 62px); letter-spacing: 0.1em; }
     .sottotitolo { margin: 18px auto 0; max-width: 300px; font-size: 21px; }
-    .esplora-btn { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
-      justify-content: center; width: min(300px, calc(100vw - 56px)); min-height: 54px; padding: 0 20px; }
-    body.pronto .hero .esplora-btn { animation-name: comparsa-btn; }
-    @keyframes comparsa-btn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translateX(-50%); } }
+    .arrivo { left: 24px; right: 24px; max-width: none; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 62px); text-align: center; }
+    .arrivo h2 { font-size: 32px; }
+    .arrivo-testo { font-size: 14.5px; margin-bottom: 20px; }
+    .arrivo .azioni { justify-content: center; }
+    .arrivo .esplora-btn { width: min(300px, 100%); justify-content: center; min-height: 52px; }
+    .salta { left: 50%; transform: translateX(-50%); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 58px); }
+    .avanzamento { height: 90px; margin-top: -45px; right: 12px; }
     .atmosfere { left: 50%; right: auto; transform: translateX(-50%); }
     .atmosfere button { padding: 0 11px; letter-spacing: 0.2em; }
     .atmosfere button::after { left: 11px; right: 11px; }
-    .crediti, .scorri { display: none; }
+    .scorri { display: none; }
     .pannello { top: auto; left: 12px; right: 12px; width: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); transform: none; max-height: 62vh;
       animation-name: pannello-m; }
     @keyframes pannello-m { from { opacity: 0; transform: translateY(14px); } }
@@ -342,26 +379,41 @@
     .apri-menu { display: inline-flex; }
     .marchio { font-size: 13px; letter-spacing: 0.24em; }
     .griglia > * { grid-column: 1 / -1 !important; grid-row: auto !important; }
-    .sezione { padding-top: 88px; padding-bottom: 88px; }
-    #rifugio .ritratto { margin-top: 48px; }
+    .sezione { padding-top: 64px; padding-bottom: 64px; }
+    .sezione h2 { font-size: clamp(30px, 7.6vw, 42px); }
+    .sezione p { font-size: 16px; }
+    .apertura { font-size: 19px !important; }
+    .numero { margin-bottom: 16px; }
+    .immagine { max-height: none !important; }
+    #rifugio .intro h2 { margin-bottom: 20px; }
+    #rifugio .ritratto { margin-top: 36px; }
     #rifugio .ritratto .immagine { aspect-ratio: 4 / 3; }
-    #rifugio .panorama { margin-top: 56px; }
+    #rifugio .panorama { margin-top: 40px; }
     #rifugio .panorama .immagine { aspect-ratio: 16 / 9; }
-    #rifugio .citazione { margin-top: 56px; }
-    #camere .nota-1 { margin-top: 24px; }
-    #camere .seconda { margin-top: 56px; }
-    #camere .nota-2 { margin-top: 24px; order: 5; }
-    #stube .copertina { height: 72vh; }
-    #stube .corpo .dettaglio { margin-top: 48px; }
-    #esperienze .terrazza, #esperienze .solarium, #esperienze .panorami { margin-top: 48px; }
+    #rifugio .citazione { margin-top: 40px; }
+    #rifugio .citazione blockquote { font-size: 23px; }
+    #camere .titolo { margin-bottom: 28px; }
+    #camere .nota-1 { margin-top: 20px; }
+    #camere .seconda { margin-top: 40px; }
+    #camere .nota-2 { margin-top: 20px; order: 5; }
+    #stube .copertina { height: 64vh; min-height: 340px; }
+    #stube .corpo { padding-top: 48px; }
+    #stube .corpo .dettaglio { margin-top: 36px; }
+    #stube .corpo .dettaglio .immagine { aspect-ratio: 4 / 3; }
+    #esperienze .terrazza, #esperienze .solarium, #esperienze .panorami { margin-top: 36px; }
     #esperienze .solarium .immagine { aspect-ratio: 4 / 3; }
     #esperienze .panorami .immagine { aspect-ratio: 16 / 9; }
-    #arrivare .corpo { margin-top: 36px; }
+    #arrivare .corpo { margin-top: 28px; }
   }
 
   /* ---------- animazioni ridotte ---------- */
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
+    /* nessun percorso animato: la scena resta ferma su una schermata, con accesso diretto all'esplorazione e ai contenuti */
+    .tour { height: var(--h3d); }
+    .arrivo { opacity: 1; transform: none; pointer-events: auto; }
+    .arrivo .occhiello, .arrivo h2, .arrivo-testo { display: none; }
+    .salta, .scorri, .avanzamento { display: none; }
     .hero > * { opacity: 1; transform: none; }
     body.pronto .hero > * { animation: none; }
     .hero, .velo, .nav, .testata, .atmosfere, .crediti, .scorri, #hotspot, .esplora-btn, .esplora-btn .freccia { transition-duration: 0.01s !important; transition-delay: 0s !important; }
@@ -410,26 +462,39 @@
     <p class="nota">Un luogo sospeso tra le Dolomiti.</p>
   </div>
 
-  <section class="scena-3d" id="inizio" aria-label="Il rifugio tra le pareti delle Dolomiti, in tre dimensioni">
-    <canvas id="scena" aria-label="Il Rifugio delle Cime tra le pareti delle Dolomiti"></canvas>
-    <div class="velo" aria-hidden="true"></div>
-    <div class="hero" id="hero">
-      <p class="occhiello">Pale di San Martino · 2.570 m</p>
-      <h1>Rifugio delle Cime</h1>
-      <p class="sottotitolo">Un luogo sospeso tra le Dolomiti.</p>
-      <button class="esplora-btn" id="esplora" type="button">Esplora il rifugio <span class="freccia" aria-hidden="true"></span></button>
+  <!-- tour: sezione alta piu' schermate; il contenitore sticky tiene la scena 3D a tutto schermo mentre lo scorrimento
+       guida l'avvicinamento della camera (progresso 0-1 calcolato dalla posizione di questa sezione) -->
+  <section class="tour" id="inizio" aria-label="Avvicinamento al rifugio in tre dimensioni">
+    <div class="tour-sticky">
+      <canvas id="scena" aria-label="Il Rifugio delle Cime tra le pareti delle Dolomiti"></canvas>
+      <div class="velo" aria-hidden="true"></div>
+      <div class="hero" id="hero">
+        <p class="occhiello">Pale di San Martino · 2.570 m</p>
+        <h1>Rifugio delle Cime</h1>
+        <p class="sottotitolo">Un luogo sospeso tra le Dolomiti.</p>
+      </div>
+      <div class="arrivo" id="arrivo">
+        <p class="occhiello">Sei arrivato</p>
+        <h2>Il rifugio, da vicino</h2>
+        <p class="arrivo-testo">Entra negli ambienti con l’esplorazione 3D, oppure continua a scorrere per scoprirli in fotografia.</p>
+        <div class="azioni">
+          <button class="esplora-btn" id="esplora" type="button">Esplora gli ambienti <span class="freccia" aria-hidden="true"></span></button>
+          <a class="continua" href="#rifugio">Continua</a>
+        </div>
+      </div>
+      <p class="scorri" aria-hidden="true">Scorri per avvicinarti</p>
+      <a class="salta" id="salta" href="#rifugio">Salta il tour</a>
+      <div class="avanzamento" aria-hidden="true"><i></i></div>
+      <div class="atmosfere" role="group" aria-label="Atmosfera">
+        <button type="button" data-atmosfera="giorno" aria-pressed="false">Giorno</button>
+        <button type="button" data-atmosfera="tramonto" aria-pressed="false">Tramonto</button>
+        <button type="button" data-atmosfera="orablu" aria-pressed="true">Ora blu</button>
+      </div>
     </div>
-    <div class="atmosfere" role="group" aria-label="Atmosfera">
-      <button type="button" data-atmosfera="giorno" aria-pressed="false">Giorno</button>
-      <button type="button" data-atmosfera="tramonto" aria-pressed="false">Tramonto</button>
-      <button type="button" data-atmosfera="orablu" aria-pressed="true">Ora blu</button>
-    </div>
-    <a class="scorri" href="#rifugio">Scopri il rifugio</a>
-    <div class="crediti">Rifugio immaginario · Terreno LiDAR Provincia Autonoma di Trento · Roccia Poly Haven (CC0)</div>
   </section>
 
   <nav class="nav" aria-label="Esplorazione 3D">
-    <button class="home" id="btn-home" type="button" aria-label="Torna alla homepage">Rifugio delle Cime</button>
+    <button class="home" id="btn-home" type="button">Esci dall’esplorazione</button>
     <button class="ricentra" id="btn-vista" type="button">Ricentra</button>
   </nav>
 

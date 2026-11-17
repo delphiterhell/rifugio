@@ -70,7 +70,6 @@ function fovEsplorazione() {
   const a = innerWidth / innerHeight, hfov = THREE.MathUtils.degToRad(58);
   return THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / a)), 40, 80);
 }
-const DURATA_HOME = RIDUCI_MOTO ? 0.1 : 75;      // avvicinamento iniziale lentissimo (secondi)
 const DISTANZA_MIN = 12;                         // distanza minima della camera dal punto osservato in esplorazione (m)
 
 // ---------- renderer, scena, camera ----------
@@ -212,8 +211,7 @@ document.querySelectorAll('[data-atmosfera]').forEach(b => b.addEventListener('c
 const easing = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const morbido = t => t * t * t * (t * (6 * t - 15) + 10);          // smootherstep: velocita' e accelerazione nulle agli estremi
 const sinusoide = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
-let modo = 'carica';            // 'carica' | 'home' | 'volo' | 'esplora'
-let homeT0 = 0;
+let modo = 'carica';            // 'carica' | 'home' (tour guidato dallo scorrimento) | 'volo' | 'esplora'
 let volo = null;
 const _m = new THREE.Matrix4(), _su = new THREE.Vector3(0, 1, 0);
 function orientamento(da, verso) { return new THREE.Quaternion().setFromRotationMatrix(_m.lookAt(da, verso, _su)); }
@@ -239,7 +237,9 @@ function entraEsplorazione() {
   if (modo !== 'home') return;
   modo = 'volo';
   document.body.classList.add('in-volo');
-  vola(vistaEsplorazione(), TARGET_BASE, 5.2, fovEsplorazione(), () => {
+  // alla fine del tour la camera e' gia' vicina alla vista di esplorazione: il volo dura in proporzione alla distanza
+  const dest = vistaEsplorazione(), durata = THREE.MathUtils.clamp(camera.position.distanceTo(dest) / 12, 1.2, 5.2);
+  vola(dest, TARGET_BASE, durata, fovEsplorazione(), () => {
     modo = 'esplora';
     document.body.classList.remove('in-volo');
     document.body.classList.add('esplora');
@@ -252,9 +252,11 @@ function tornaHome() {
   modo = 'volo';
   document.body.classList.remove('esplora');
   document.body.classList.add('in-volo');
-  const q = inquadraturaHome();
-  vola(q.p1, q.t1, 4.6, q.fov, () => {
-    modo = 'home'; homeT0 = performance.now() - DURATA_HOME * 1000;   // resta sull'inquadratura finale, con il lieve respiro
+  // uscita dall'esplorazione: la camera torna sul percorso del tour, nel punto che corrisponde allo scorrimento attuale
+  pTour = progressoTour();
+  const s = posaTour(pTour);
+  vola(s.pos, s.tgt, 2.4, s.fov, () => {
+    modo = 'home';
     document.body.classList.remove('in-volo');
   });
 }
@@ -266,19 +268,58 @@ document.getElementById('btn-vista').addEventListener('click', () => {
   vola(vistaEsplorazione(), TARGET_BASE, 2.6, fovEsplorazione(), () => { modo = 'esplora'; controls.enabled = true; });
 });
 
-// camera della homepage: lento avvicinamento, poi un respiro appena percettibile
-function cameraHome(ora) {
-  const q = inquadraturaHome();
-  const t = Math.min(1, (ora - homeT0) / (DURATA_HOME * 1000)), k = sinusoide(t);
-  camera.position.lerpVectors(q.p0, q.p1, k);
-  controls.target.lerpVectors(q.t0, q.t1, k);
+// ---------- tour: avvicinamento guidato dallo scorrimento della pagina ----------
+// Il progresso (0 = rifugio lontano, 1 = vista ravvicinata) dipende solo dalla posizione di scorrimento della sezione #inizio,
+// alta piu' viewport con un contenitore sticky: nessuna animazione a tempo, nessun evento wheel intercettato.
+// La camera insegue il valore con uno smorzamento breve, quindi si ferma quando si ferma lo scorrimento e torna indietro
+// quando si risale.
+const tourEl = document.getElementById('inizio');
+function progressoTour() {
+  if (!tourEl) return 0;
+  const r = tourEl.getBoundingClientRect(), corsa = r.height - innerHeight;
+  return corsa > 1 ? THREE.MathUtils.clamp(-r.top / corsa, 0, 1) : 0;
+}
+let curveTour = null, chiaveTour = '';
+function curve() {
+  const chiave = `${verticale() ? 'v' : 'o'}${Math.round(innerWidth / innerHeight * 20)}`;
+  if (curveTour && chiave === chiaveTour) return curveTour;
+  // arrivo: in orizzontale la vista di esplorazione; in verticale un po' piu' lontano (~27 m) e con lo sguardo abbassato,
+  // cosi' il rifugio resta intero nella meta' alta e l'invito finale trova posto sotto
+  const q = inquadraturaHome(), a = q.p1;
+  const b = verticale() ? VISTA_30M.clone().sub(TARGET_BASE).multiplyScalar(0.9).add(TARGET_BASE) : vistaEsplorazione();
+  const fineSguardo = verticale() ? TARGET_BASE.clone().add(V(0, -6.5, 0)) : TARGET_BASE.clone();
+  // posizione: curva morbida dal punto lontano alla vista ravvicinata, sempre alta sopra il versante;
+  // sguardo: dalla torre (rifugio nel terzo inferiore) al portico, con passaggi intermedi per tenere il rifugio in quadro
+  const m1 = a.clone().lerp(b, 0.36).add(V(0, 4, 0)), m2 = a.clone().lerp(b, 0.72).add(V(0, 3, 0));
+  const g1 = q.t1.clone().lerp(fineSguardo, 0.5), g2 = q.t1.clone().lerp(fineSguardo, 0.86);
+  curveTour = {
+    pos: new THREE.CatmullRomCurve3([a.clone(), m1, m2, b], false, 'centripetal'),
+    tgt: new THREE.CatmullRomCurve3([q.t1.clone(), g1, g2, fineSguardo], false, 'centripetal'),
+    f0: q.fov,
+  };
+  chiaveTour = chiave;
+  return curveTour;
+}
+function posaTour(p) {
+  // curva di velocita' morbida solo agli estremi: il rifugio cresce in modo percepibile fin dal primo quarto
+  const t = THREE.MathUtils.clamp(p, 0, 1), c = curve(), k = t * 0.55 + sinusoide(t) * 0.45;
+  return { pos: c.pos.getPoint(k), tgt: c.tgt.getPoint(k), fov: THREE.MathUtils.lerp(c.f0, fovEsplorazione(), k) };
+}
+let pTour = 0;
+function cameraTour(ora, dt) {
+  const p = progressoTour();
+  pTour = RIDUCI_MOTO ? p : pTour + (p - pTour) * (1 - Math.exp(-Math.min(dt, 0.1) * 7));
+  if (Math.abs(p - pTour) < 1e-4) pTour = p;
+  const s = posaTour(pTour);
+  camera.position.copy(s.pos);
+  controls.target.copy(s.tgt);
   if (!RIDUCI_MOTO) {
-    // respiro lentissimo (periodi di 50-90 s, ampiezza di pochi decimetri) che entra gradualmente
-    const s = ora / 1000, w = THREE.MathUtils.smoothstep(t, 0.6, 1.0);
-    camera.position.x += Math.sin(s * 0.07) * 0.35 * w;
-    camera.position.y += Math.sin(s * 0.11 + 1.3) * 0.12 * w;
+    // respiro lentissimo (pochi decimetri in 50-90 s), solo con il rifugio lontano
+    const t = ora / 1000, w = 1 - THREE.MathUtils.smoothstep(pTour, 0, 0.12);
+    camera.position.x += Math.sin(t * 0.07) * 0.35 * w;
+    camera.position.y += Math.sin(t * 0.11 + 1.3) * 0.12 * w;
   }
-  if (Math.abs(camera.fov - q.fov) > 0.01) { camera.fov = q.fov; camera.updateProjectionMatrix(); }
+  if (Math.abs(camera.fov - s.fov) > 0.01) { camera.fov = s.fov; camera.updateProjectionMatrix(); }
   camera.lookAt(controls.target);
 }
 
@@ -322,8 +363,8 @@ function prepara(gltf) {
   scene.add(gltf.scene);
 }
 
-const q0 = inquadraturaHome();
-camera.position.copy(q0.p0); controls.target.copy(q0.t0); camera.fov = q0.fov; camera.updateProjectionMatrix(); camera.lookAt(q0.t0);
+const q0 = posaTour(progressoTour());
+camera.position.copy(q0.pos); controls.target.copy(q0.tgt); camera.fov = q0.fov; camera.updateProjectionMatrix(); camera.lookAt(q0.tgt);
 
 Promise.all([loader.loadAsync('asset/terreno_web.glb'), loader.loadAsync('asset/rifugio_web.glb')]).then(([ter, rif]) => {
   prepara(ter); prepara(rif);
@@ -336,7 +377,7 @@ Promise.all([loader.loadAsync('asset/terreno_web.glb'), loader.loadAsync('asset/
   }
   creaHotspot();
   scegliAtmosfera('orablu', true);
-  modo = 'home'; homeT0 = performance.now();
+  modo = 'home'; pTour = progressoTour();          // la pagina puo' essere ricaricata a meta' tour
   document.getElementById('caricamento').classList.add('finito');
   setTimeout(() => document.body.classList.add('pronto'), RIDUCI_MOTO ? 0 : 700);   // il titolo compare con dissolvenza
 }).catch(err => {
@@ -483,7 +524,7 @@ function ciclo() {
     camera.fov = THREE.MathUtils.lerp(volo.f0, volo.f1, k); camera.updateProjectionMatrix();
     if (t >= 1) { controls.target.copy(volo.t1p); camera.lookAt(volo.t1p); const fine = volo.fine; volo = null; if (fine) fine(); }
   } else if (modo === 'home') {
-    cameraHome(ora);
+    cameraTour(ora, dt);
   } else if (modo === 'esplora') {
     controls.update();
   }
@@ -501,7 +542,8 @@ function ciclo() {
 
 // accesso per la diagnostica dalla console del browser (solo prototipo)
 window.__mulaz = { scene, camera, controls, renderer, materialiFinestre, portico, scegliAtmosfera, punti, entraEsplorazione, tornaHome, ciclo, get modo() { return modo; }, composer, get ambiente() { return testAmbiente; },
-  saltaIntro() { homeT0 = performance.now() - DURATA_HOME * 1000; } };
+  posaTour, progressoTour, get pTour() { return pTour; },
+  saltaIntro() { /* il tour non ha piu' un'introduzione a tempo */ } };
 
 // pagina: quando la scena 3D esce dallo schermo (scorrendo verso le sezioni) il disegno si ferma; mai durante l'esplorazione
 let inPausa = false;

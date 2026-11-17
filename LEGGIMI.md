@@ -2,6 +2,33 @@
 
 Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
 
+## Tour guidato dallo scorrimento (v0.8)
+
+La copia di sicurezza della v0.7 è in `Web_Prototipo_backup_v0.7`.
+
+- **Causa del problema precedente:**
+  - la scena 3D era una normale sezione alta una schermata, con il canvas al suo interno, senza sticky e senza corsa di scorrimento: il primo scroll la portava via;
+  - la camera della homepage si muoveva a tempo (75 s), senza alcun legame con lo scorrimento.
+- **Struttura:**
+  - `section#inizio.tour` è alta 3,5 schermate (3 su smartphone);
+  - `div.tour-sticky` è alto una schermata, con `position: sticky; top: 0`, e contiene canvas, titolo, invito finale, "Salta il tour", linea di avanzamento e atmosfere;
+  - nessun antenato ha `overflow` o `transform`.
+- **Progresso:** `p = -top / (altezza − viewport)` della sezione.
+  - In `main.js` (`progressoTour`, `posaTour`, `cameraTour`), `p` guida posizione e sguardo lungo due curve Catmull-Rom (dal punto lontano alla vista ravvicinata) e il campo visivo; c'è uno smorzamento breve, quindi la camera si ferma quando si ferma lo scroll e torna indietro risalendo.
+  - In `sito.js`, `p` diventa la variabile CSS `--p`, che regola la dissolvenza del titolo, l'avanzamento e l'invito finale.
+  - Non ci sono animazioni a tempo né eventi wheel intercettati.
+- **Fine del tour:** compare l'invito "Esplora gli ambienti" / "Continua".
+  - L'esplorazione si avvia esattamente alla fine del percorso e blocca lo scorrimento solo su `html`: su `body` sgancerebbe lo sticky.
+  - "Esci dall'esplorazione" riporta la camera sul percorso e riattiva lo scorrimento.
+- **Salta il tour:** porta subito alla prima sezione con un solo salto di scorrimento, senza riprodurre il movimento.
+- **Movimento ridotto:** il tour è alto una sola schermata, senza percorso; restano visibili "Esplora gli ambienti" e "Continua".
+- **Smartphone:** la fine del percorso è un po' più lontana (~27 m) e con lo sguardo abbassato, così il rifugio resta intero sopra l'invito.
+- **Proporzioni delle sezioni:**
+  - titoli `clamp(36px, 3,8vw, 60px)` (prima fino a 88 px), testo 16–17,5 px, griglia 1280 px;
+  - fotografie con altezza massima relativa allo schermo;
+  - sezioni circa il 22% più corte su desktop.
+- **Anteprime:** `anteprime/tour_*`, `anteprime/sezioni_proporzioni_prima_dopo.jpg`.
+
 ## Sito (v0.7)
 
 La copia di sicurezza della v0.6 è in `Web_Prototipo_backup_v0.6`. GLB, terreno, rocce, atmosfere, controlli e logica dell'esplorazione sono invariati.
