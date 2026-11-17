@@ -36,7 +36,16 @@
     --sabbia: #cdb592;
     --serif: "Cormorant Garamond", "Iowan Old Style", "Times New Roman", serif;
     --sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-    --lento: cubic-bezier(0.25, 0.1, 0.25, 1);
+    /* ---- sistema del movimento: tre durate e due curve, condivise da tutto il sito ----
+       breve: interfaccia, chiusure, cambi di stato; medio: pannelli, testi, dissolvenze; lungo: fotografie e titoli.
+       entra: decelerazione morbida (cio' che compare si posa); morbido: andata e ritorno simmetrici (cio' che si sposta). */
+    --m-breve: 0.45s;
+    --m-medio: 0.9s;
+    --m-lungo: 1.3s;
+    --e-entra: cubic-bezier(0.22, 0.8, 0.28, 1);
+    --e-morbido: cubic-bezier(0.65, 0, 0.35, 1);
+    --sfalsa: 90ms;                                  /* passo tra righe e blocchi in sequenza */
+    --lento: var(--e-entra);
     --spazio: clamp(24px, 6vw, 112px);
   }
   * { box-sizing: border-box; }
@@ -60,6 +69,15 @@
   .tour { --p: 0; position: relative; height: 350vh; height: 350svh; background: var(--antracite); }
   .tour-sticky { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
   #scena { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  /* uscita dalla scena verso le sezioni: --u (0-1) vale 0 per tutto il tour e l'esplorazione e cresce solo dopo lo
+     sgancio dello sticky, mentre la scena scorre via (sito.js, dalla stessa posizione reale della pagina; reversibile).
+     La scena scorre piu' lenta della pagina e si attenua; la carta della prima sezione sale con un bordo sfumato. */
+  html { --u: 0; }
+  #scena, #hotspot { transform: translate3d(0, calc(var(--u) * 32%), 0); }
+  .tour-sticky::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: var(--antracite); opacity: calc(var(--u) * 0.55); }
+  /* l'interfaccia della scena svanisce nel primo terzo dell'uscita, prima di passare sotto la testata (filter: opacity
+     e' separato dall'opacita' gia' animata di questi elementi, quindi segue lo scorrimento senza ritardi) */
+  .arrivo, .atmosfere, .zoom, #hotspot { filter: opacity(clamp(0, calc(1 - var(--u) * 3), 1)); }
   .velo { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 2.4s var(--lento);
     background:
       linear-gradient(90deg, rgba(17,19,22,0.66) 0%, rgba(17,19,22,0.30) 36%, rgba(17,19,22,0) 60%),
@@ -107,11 +125,16 @@
   /* ---------- hero ---------- */
   .hero { position: absolute; z-index: 3; left: var(--spazio); top: 50%; transform: translateY(-46%); max-width: min(620px, 48vw);
     opacity: clamp(0, calc(1 - var(--p) * 6), 1); transition: transform 1.8s var(--lento); }
-  .hero > * { opacity: 0; transform: translateY(10px); }
-  body.pronto .hero > * { animation: comparsa 2.4s var(--lento) forwards; }
-  body.pronto .hero .occhiello { animation-delay: 0.3s; }
-  body.pronto .hero h1 { animation-delay: 0.7s; animation-duration: 3s; }
-  body.pronto .hero .sottotitolo { animation-delay: 1.6s; }
+  /* titolo d'apertura: occhiello, righe del titolo, sottotitolo, in sequenza quando la scena e' pronta
+     (senza script resta tutto visibile) */
+  .js .hero > * { opacity: 0; transform: translate3d(0, 12px, 0); }
+  .js body.pronto .hero > * { animation: comparsa calc(var(--m-lungo) * 1.4) var(--e-entra) forwards; }
+  .js body.pronto .hero .occhiello { animation-delay: 0.25s; }
+  .js body.pronto .hero h1 { animation-delay: 0.6s; }
+  .js body.pronto .hero .sottotitolo { animation-delay: 1.5s; }
+  /* titolo diviso in righe: il contenitore e' subito visibile, le righe salgono una dopo l'altra */
+  .js .hero h1.a-righe, .js body.pronto .hero h1.a-righe { opacity: 1; transform: none; animation: none; }
+  .js .hero h1.a-righe .parola { transition-duration: calc(var(--m-lungo) * 1.4); transition-delay: calc(0.6s + var(--riga, 0) * var(--sfalsa) * 3); }
   @keyframes comparsa { to { opacity: 1; transform: none; } }
   .occhiello { margin: 0 0 26px; font-size: 11px; font-weight: 400; letter-spacing: 0.36em; text-transform: uppercase; color: var(--avorio-2); }
   .occhiello::before { content: ""; display: inline-block; width: 36px; height: 1px; background: var(--rame); vertical-align: middle; margin-right: 16px; }
@@ -153,8 +176,8 @@
     opacity: clamp(0, calc((var(--p) - 0.7) * 10), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.7) * 10), 1)) * 16px)); pointer-events: none; }
   /* il riquadro resta durante l'esplorazione, ma solo i suoi comandi ricevono il puntatore: il resto della scena si trascina */
   html.arrivato .arrivo .azioni > * { pointer-events: auto; }
-  .tour-sticky:has(.pannello:not([hidden])) .arrivo { opacity: 0; pointer-events: none; }
-  .tour-sticky:has(.pannello:not([hidden])) .arrivo .azioni > * { pointer-events: none; }
+  .tour-sticky:has(.pannello.aperto) .arrivo { opacity: 0; pointer-events: none; }
+  .tour-sticky:has(.pannello.aperto) .arrivo .azioni > * { pointer-events: none; }
   .arrivo .occhiello { margin-bottom: 16px; }
   .arrivo h2 { margin: 0 0 14px; font-family: var(--serif); font-weight: 300; font-size: clamp(32px, 3vw, 46px); line-height: 1.05; color: var(--avorio); }
   .arrivo-testo { margin: 0 0 28px; font-size: 15px; line-height: 1.7; color: var(--avorio-2); }
@@ -172,7 +195,7 @@
   .zoom { position: absolute; z-index: 4; right: clamp(16px, 3vw, 44px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px;
     opacity: 0; pointer-events: none; transition: opacity 0.8s var(--lento); }
   body.esplora .zoom { opacity: 1; pointer-events: auto; }
-  .tour-sticky:has(.pannello:not([hidden])) .zoom { opacity: 0; pointer-events: none; }
+  .tour-sticky:has(.pannello.aperto) .zoom { opacity: 0; pointer-events: none; }
   .zoom button { appearance: none; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--avorio-4); background: rgba(29,32,36,0.32);
     color: var(--avorio-2); font-size: 18px; font-weight: 300; line-height: 1; backdrop-filter: blur(4px); transition: color 0.4s, border-color 0.4s; }
   .zoom button:hover { color: var(--avorio); border-color: var(--sabbia); }
@@ -221,14 +244,28 @@
   /* ---------- pannello dell'ambiente: una piccola pagina di rivista, fotografia al vivo e testo su carta ---------- */
   .pannello { position: absolute; z-index: 5; right: clamp(16px, 3vw, 44px); top: 50%; transform: translateY(-50%); width: min(440px, calc(100vw - 32px));
     max-height: calc(100vh - 150px); overflow: auto; background: var(--carta); color: var(--inchiostro);
-    box-shadow: 0 30px 80px rgba(8,10,12,0.42), 0 2px 8px rgba(8,10,12,0.2); animation: pannello 0.8s var(--lento); scrollbar-width: thin; }
-  @keyframes pannello { from { opacity: 0; transform: translateY(calc(-50% + 14px)); } }
+    box-shadow: 0 30px 80px rgba(8,10,12,0.42), 0 2px 8px rgba(8,10,12,0.2); scrollbar-width: thin;
+    /* chiuso (o in chiusura): breve e simmetrico, senza ritardi; mai cliccabile mentre si chiude */
+    opacity: 0; transform: translateY(calc(-50% + 16px)); pointer-events: none;
+    transition: opacity var(--m-breve) var(--e-morbido), transform var(--m-breve) var(--e-morbido); }
   .pannello[hidden] { display: none; }
+  /* apertura in sequenza (main.js la avvia mentre la camera e' gia' in volo verso l'ambiente):
+     1) il foglio si posa, 2) la fotografia si apre, 3) etichetta, titolo e descrizione */
+  .pannello.aperto { opacity: 1; transform: translateY(-50%); pointer-events: auto;
+    transition: opacity var(--m-medio) var(--e-entra), transform var(--m-medio) var(--e-entra); }
+  .pannello .testo > * { opacity: 0; transform: translate3d(0, 10px, 0); transition: opacity var(--m-breve) var(--e-morbido), transform var(--m-breve) var(--e-morbido); }
+  .pannello.aperto .testo > * { opacity: 1; transform: none; transition: opacity var(--m-medio) var(--e-entra), transform var(--m-lungo) var(--e-entra); }
+  .pannello.aperto .testo > :nth-child(1) { transition-delay: calc(var(--sfalsa) * 5); }
+  .pannello.aperto .testo > :nth-child(2) { transition-delay: calc(var(--sfalsa) * 6); }
+  .pannello.aperto .testo > :nth-child(3) { transition-delay: calc(var(--sfalsa) * 7.5); }
   .pannello .foto { position: relative; overflow: hidden; aspect-ratio: 4 / 3; margin: 0; display: grid; place-items: center; background: var(--pietra);
     color: var(--inchiostro-3); font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase; }
-  .pannello .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04);
-    transition: opacity 0.9s var(--lento), transform 2.4s var(--lento); }
-  .pannello .foto img.caricata { opacity: 1; transform: none; }
+  .pannello .foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; clip-path: inset(0 0 14% 0); transform: scale(1.05);
+    transition: opacity var(--m-breve) var(--e-morbido); }
+  /* la fotografia si apre solo quando il foglio e' aperto e l'immagine e' caricata */
+  .pannello.aperto .foto img.caricata { opacity: 1; clip-path: inset(0 0 0 0); transform: none;
+    transition: opacity var(--m-medio) var(--e-entra) calc(var(--sfalsa) * 2), clip-path var(--m-lungo) var(--e-entra) calc(var(--sfalsa) * 2),
+      transform calc(var(--m-lungo) * 1.5) var(--e-entra) calc(var(--sfalsa) * 2); }
   .pannello .testo { padding: 26px 32px 32px; }
   .pannello .etichetta { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 10px; font-weight: 400; letter-spacing: 0.3em; text-transform: uppercase; color: var(--rame-scuro); }
   .pannello .etichetta::before { content: ""; width: 22px; height: 1px; background: var(--rame); }
@@ -255,7 +292,10 @@
   .diagnostica { position: fixed; z-index: 2; right: 16px; top: 70px; font: 11px/1.3 ui-monospace, Consolas, monospace; color: var(--avorio-3); }
 
   /* ================= sezioni editoriali ================= */
-  .contenuti { background: var(--carta); color: var(--inchiostro); }
+  .contenuti { position: relative; background: var(--carta); color: var(--inchiostro); }
+  /* bordo sfumato della carta sopra la scena che esce: compare solo con --u > 0, mai durante il tour o l'esplorazione */
+  .contenuti::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: clamp(90px, 18vh, 190px); pointer-events: none;
+    background: linear-gradient(180deg, rgba(242,237,229,0) 0%, rgba(242,237,229,0.5) 55%, var(--carta) 100%); opacity: clamp(0, calc(var(--u) * 5), 1); }
   /* proporzioni editoriali: titoli 36-60 px, testo 16-17,5 px, spazi generosi ma non a tutta schermata */
   .sezione { position: relative; padding: clamp(72px, 8vw, 128px) var(--spazio); }
   .griglia { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(16px, 2vw, 32px); max-width: 1280px; margin: 0 auto; }
@@ -270,19 +310,47 @@
   .didascalia { margin-top: 14px !important; font-size: 11px !important; letter-spacing: 0.08em; line-height: 1.5 !important; color: var(--inchiostro-3) !important; }
   figure { margin: 0; }
   .immagine { position: relative; overflow: hidden; background: var(--pietra); }
-  .immagine img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.035); transition: transform 2.6s var(--lento); }
-  .rivelato .immagine img, .immagine.rivelato img { transform: none; }
+  .immagine img { width: 100%; height: 100%; object-fit: cover; }
   /* segnaposto per le fotografie non ancora disponibili */
   .segnaposto { display: grid; place-items: center; text-align: center; padding: 24px;
     background: linear-gradient(160deg, #ddd5c8, #cfc6b7); color: var(--inchiostro-2); }
   .segnaposto span { font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; }
   .segnaposto span::before { content: ""; display: block; width: 24px; height: 1px; background: var(--rame); margin: 0 auto 14px; }
 
-  /* comparsa durante lo scorrimento: solo se lo script e' attivo, e mai con il movimento ridotto */
-  .js [data-rivela] { opacity: 0; transform: translateY(26px); transition: opacity 1.4s var(--lento), transform 1.4s var(--lento); }
+  /* ---------- comparsa durante lo scorrimento ----------
+     Gli stati nascosti esistono solo con lo script attivo (.js) e mai con il movimento ridotto: senza script tutto e'
+     visibile. Solo opacity, transform e clip-path: nessun cambio di layout. */
+  /* blocchi di testo: salgono di poco e si posano */
+  .js [data-rivela] { opacity: 0; transform: translate3d(0, 18px, 0); transition: opacity var(--m-medio) var(--e-entra), transform var(--m-lungo) var(--e-entra); }
   .js [data-rivela].rivelato { opacity: 1; transform: none; }
-  .js [data-rivela="2"] { transition-delay: 0.15s; }
-  .js [data-rivela="3"] { transition-delay: 0.3s; }
+  .js [data-rivela="2"] { transition-delay: calc(var(--sfalsa) * 2); }
+  /* blocchi con un titolo: il blocco resta fermo; entrano in sequenza l'occhiello, le righe del titolo, poi il testo */
+  .js [data-rivela].con-titolo { opacity: 1; transform: none; }
+  .js .con-titolo > :not(h2) { opacity: 0; transform: translate3d(0, 14px, 0); transition: opacity var(--m-medio) var(--e-entra), transform var(--m-lungo) var(--e-entra); }
+  .js .con-titolo > h2 ~ * { transition-delay: calc(var(--sfalsa) * (3 + var(--righe, 2))); }
+  .js .con-titolo.rivelato > * { opacity: 1; transform: none; }
+  /* titoli per righe: le parole di una stessa riga salgono insieme (mai lettera per lettera); il testo resta testo */
+  .parola { display: inline-block; }
+  .js .a-righe .parola { opacity: 0; transform: translate3d(0, 0.45em, 0); transition: opacity var(--m-medio) var(--e-entra), transform var(--m-lungo) var(--e-entra);
+    transition-delay: calc(var(--sfalsa) * (1 + var(--riga, 0) * 1.5)); }
+  .js .rivelato .a-righe .parola, .js .a-righe.rivelato .parola { opacity: 1; transform: none; }
+  /* fotografie principali: una maschera che si apre e una scala che si assesta; panorama: maschera orizzontale;
+     fotografie secondarie: dissolvenza semplice */
+  .js [data-foto] .immagine { transition: clip-path var(--m-lungo) var(--e-entra), opacity var(--m-medio) var(--e-entra); }
+  .js [data-foto] .immagine img { transition: transform calc(var(--m-lungo) * 1.5) var(--e-entra); }
+  .js [data-foto="maschera"] .immagine { clip-path: inset(0 0 16% 0); opacity: 0; }
+  .js [data-foto="maschera"] .immagine img { transform: scale(1.06); }
+  .js [data-foto="panorama"] .immagine { clip-path: inset(0 7% 0 7%); opacity: 0; }
+  .js [data-foto].rivelato .immagine { clip-path: inset(0 0 0 0); opacity: 1; }
+  .js [data-foto].rivelato .immagine img { transform: none; }
+  .js [data-foto="dissolvenza"] { opacity: 0; transform: translate3d(0, 14px, 0); transition: opacity var(--m-medio) var(--e-entra), transform var(--m-lungo) var(--e-entra); }
+  .js [data-foto="dissolvenza"].rivelato { opacity: 1; transform: none; }
+  .js [data-foto] .didascalia { opacity: 0; transition: opacity var(--m-medio) var(--e-entra) calc(var(--sfalsa) * 5); }
+  .js [data-foto].rivelato .didascalia { opacity: 1; }
+  /* parallasse leggero solo sui due panorami: l'immagine e' ingrandita del 10% (5% per lato), lo spostamento resta entro il
+     4%, quindi nessun bordo scoperto; --par (-1..1) arriva da sito.js; spento su schermi stretti e con movimento ridotto */
+  .js [data-parallasse][data-foto] .immagine img, .js [data-parallasse][data-foto].rivelato .immagine img {
+    transform: translate3d(0, calc(var(--par, 0) * -4%), 0) scale(1.1); transition: none; will-change: transform; }
 
   /* 01 il rifugio */
   #rifugio .intro { grid-column: 1 / span 5; align-self: center; }
@@ -372,14 +440,26 @@
     .atmosfere button { padding: 0 11px; letter-spacing: 0.2em; }
     .atmosfere button::after { left: 11px; right: 11px; }
     .scorri { display: none; }
-    .pannello { top: auto; left: 12px; right: 12px; width: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); transform: none; max-height: 62vh;
-      animation-name: pannello-m; }
-    @keyframes pannello-m { from { opacity: 0; transform: translateY(14px); } }
+    .pannello { top: auto; left: 12px; right: 12px; width: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); transform: translate3d(0, 16px, 0); max-height: 62vh; }
+    .pannello.aperto { transform: none; }
     .pannello .foto { aspect-ratio: 16 / 9; }
     .pannello .testo { padding: 20px 22px 24px; }
     .pannello h2 { font-size: 30px; margin-bottom: 10px; }
     .hotspot span { display: none; }
     .hotspot i { width: 9px; height: 9px; }
+  }
+  /* schermi verticali bassi (telefoni piccoli con le barre del browser): l'invito d'arrivo copriva il rifugio e i suoi
+     punti; resta solo l'essenziale e lo zoom sale sotto la testata */
+  @media (max-aspect-ratio: 1/1) and (max-height: 720px) {
+    .arrivo-testo { display: none; }
+    .arrivo .occhiello { margin-bottom: 10px; }
+    .arrivo h2 { font-size: 28px; margin-bottom: 8px; }
+    .arrivo .azioni { gap: 0 24px; }
+    .zoom { top: max(84px, calc(env(safe-area-inset-top) + 72px)); transform: none; flex-direction: row; }
+  }
+  @media (max-width: 960px) {
+    /* parallasse spento su schermi stretti: le fotografie restano ferme e intere */
+    .js [data-parallasse][data-foto] .immagine img, .js [data-parallasse][data-foto].rivelato .immagine img { transform: none; will-change: auto; }
   }
   @media (max-width: 960px) {
     .voci { display: none; }
@@ -420,15 +500,21 @@
     .tour { height: 100vh; height: 100dvh; }
     .arrivo { opacity: 1; transform: none; }
     .salta, .scorri, .avanzamento { display: none; }
-    .hero > * { opacity: 1; transform: none; }
-    body.pronto .hero > * { animation: none; }
+    .js .hero > *, .js body.pronto .hero > * { opacity: 1; transform: none; animation: none; }
     .hero, .velo, .testata, .atmosfere, .crediti, .scorri, .zoom, .torna-esplora { transition-duration: 0.01s !important; transition-delay: 0s !important; }
     .scorri::after { animation: none; }
-    .pannello, .menu { animation: none; }
-    .js [data-rivela] { opacity: 1; transform: none; transition: none; }
-    .immagine img, .pannello .foto img { transform: none; transition: none; }
+    .menu { animation: none; }
+    /* tutti i contenuti subito al loro posto: nessuna maschera, scala, parallasse o sequenza */
+    .js [data-rivela], .js .con-titolo > *, .js .a-righe .parola, .js [data-foto], .js [data-foto] .immagine, .js [data-foto] .immagine img,
+    .js [data-foto] .didascalia, .pannello .testo > *, .pannello .foto img {
+      opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }
+    .pannello { transition: none !important; }
+    #scena, #hotspot { transform: none; }
   }
 </style>
+<!-- segna subito che lo script e' attivo: gli stati iniziali delle animazioni valgono solo con .js (nessun lampo di
+     contenuto visibile che poi sparisce; senza JavaScript tutto resta visibile) -->
+<script>document.documentElement.classList.add('js');</script>
 <script type="importmap">
 { "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
@@ -527,14 +613,14 @@
           <p class="apertura">Una casa di pietra e larice appoggiata su un ripiano di roccia, sotto le pareti delle Pale di San Martino.</p>
           <p>Si arriva a piedi, con il passo lento della salita. Dentro, il legno trattiene il calore della giornata; fuori, la luce cambia ora per ora sulle guglie. Il Rifugio delle Cime è un luogo immaginario, pensato per raccontare l’atmosfera di un rifugio dolomitico.</p>
         </div>
-        <figure class="ritratto" data-rivela="2">
+        <figure class="ritratto" data-foto="maschera">
           <div class="immagine">
             <img src="foto/ingresso-800.webp" srcset="foto/ingresso-800.webp 800w, foto/ingresso.webp 1606w" sizes="(max-width: 960px) 100vw, 46vw"
               width="1606" height="979" loading="lazy" decoding="async" alt="L’ingresso del rifugio: porta in legno nel muro di pietra, una panca e i bastoncini appoggiati al muro">
           </div>
           <figcaption class="didascalia">L’ingresso, sotto l’insegna del rifugio.</figcaption>
         </figure>
-        <figure class="panorama" data-rivela>
+        <figure class="panorama" data-foto="panorama" data-parallasse>
           <div class="immagine">
             <img src="foto/rifugio-tramonto-800.webp" srcset="foto/rifugio-tramonto-800.webp 800w, foto/rifugio-tramonto.webp 1600w" sizes="100vw"
               width="1600" height="900" loading="lazy" decoding="async" alt="Il rifugio al tramonto, ai piedi di una grande parete dolomitica">
@@ -554,7 +640,7 @@
           <p class="numero">02 · Le camere</p>
           <h2 id="t-camere">Dormire sotto le travi, <em>con le cime alla finestra</em></h2>
         </div>
-        <figure class="principale" data-rivela>
+        <figure class="principale" data-foto="maschera">
           <div class="immagine">
             <img src="foto/cameradaletto-800.webp" srcset="foto/cameradaletto-800.webp 800w, foto/cameradaletto.webp 1607w" sizes="(max-width: 960px) 100vw, 62vw"
               width="1607" height="979" loading="lazy" decoding="async" alt="Una camera matrimoniale in legno con travi a vista e piccole finestre sulle cime">
@@ -564,7 +650,7 @@
           <h3>Camere matrimoniali</h3>
           <p>Legno chiaro, lana e poche cose necessarie. Le finestre sono piccole, come nelle case di montagna, e incorniciano le guglie.</p>
         </div>
-        <figure class="seconda" data-rivela>
+        <figure class="seconda" data-foto="dissolvenza">
           <div class="immagine">
             <img src="foto/camerata-800.webp" srcset="foto/camerata-800.webp 800w, foto/camerata.webp 1606w" sizes="(max-width: 960px) 100vw, 62vw"
               width="1606" height="979" loading="lazy" decoding="async" alt="La camerata nel sottotetto, con letti a castello e coperte a quadri">
@@ -579,8 +665,8 @@
 
     <!-- 03 LA STUBE -->
     <section class="sezione" id="stube" aria-labelledby="t-stube">
-      <div class="copertina">
-        <div class="immagine" data-rivela>
+      <div class="copertina" data-foto="maschera" data-parallasse>
+        <div class="immagine">
           <img src="foto/stube-800.webp" srcset="foto/stube-800.webp 800w, foto/stube.webp 1606w" sizes="100vw"
             width="1606" height="979" loading="lazy" decoding="async" alt="La stube: tavoli di legno, la stufa accesa e una finestra sulle montagne">
         </div>
@@ -595,7 +681,7 @@
             <p class="apertura">La sala da pranzo è una stube di legno, con la stufa accesa e i tavoli lunghi dove ci si siede vicini.</p>
             <p>È il luogo in cui si torna dopo la giornata: si appendono gli zaini, si scambiano due parole con chi è salito da un altro versante, si guarda la sera arrivare dalla finestra.</p>
           </div>
-          <figure class="dettaglio" data-rivela="2">
+          <figure class="dettaglio" data-foto="dissolvenza">
             <div class="immagine segnaposto"><span>Fotografia in arrivo</span></div>
             <figcaption class="didascalia">Dettagli della sala.</figcaption>
           </figure>
@@ -611,21 +697,21 @@
           <h2 id="t-esperienze">Vivere <em>la montagna</em></h2>
           <p class="apertura">La terrazza di legno, il solarium e, tutt’intorno, le pareti delle Dolomiti.</p>
         </div>
-        <figure class="terrazza" data-rivela>
+        <figure class="terrazza" data-foto="maschera">
           <div class="immagine">
             <img src="foto/terrazza-800.webp" srcset="foto/terrazza-800.webp 800w, foto/terrazza.webp 1606w" sizes="(max-width: 960px) 100vw, 56vw"
               width="1606" height="979" loading="lazy" decoding="async" alt="La terrazza in legno con i tavoli, affacciata sulle pareti dolomitiche">
           </div>
           <figcaption class="didascalia">La terrazza, sotto il portico.</figcaption>
         </figure>
-        <figure class="solarium" data-rivela="2">
+        <figure class="solarium" data-foto="dissolvenza">
           <div class="immagine">
             <img src="foto/solarium-800.webp" srcset="foto/solarium-800.webp 800w, foto/solarium.webp 1606w" sizes="(max-width: 960px) 100vw, 32vw"
               width="1606" height="979" loading="lazy" decoding="async" alt="Due sdraio sulla pedana in legno, al sole davanti alle cime">
           </div>
           <figcaption class="didascalia">Il solarium, sul lato est.</figcaption>
         </figure>
-        <figure class="panorami" data-rivela>
+        <figure class="panorami" data-foto="dissolvenza">
           <div class="immagine segnaposto"><span>Panorami dolomitici · fotografia in arrivo</span></div>
         </figure>
       </div>

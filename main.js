@@ -449,9 +449,34 @@ function creaHotspot() {
   }
 }
 const pannello = document.getElementById('pannello');
+// Sequenza: 1) selezione, 2) la camera parte verso l'ambiente, 3) a meta' volo il foglio si posa e la fotografia si apre,
+// 4) etichetta, titolo e testo (tempi in CSS, con le durate condivise). Un pannello gia' aperto si chiude subito
+// (transizione breve) e lascia il posto al nuovo: si puo' sempre scegliere un altro ambiente o proseguire.
+const RITARDO_PANNELLO = 850;         // ms: la camera e' gia' in movimento verso l'ambiente quando il foglio compare
+const DURATA_CHIUSURA = 450;          // ms: = --m-breve
+let attesaPannello = 0, attesaChiusura = 0;
 function apriHotspot(chiave) {
   if (modo !== 'esplora') return;
-  const info = HOTSPOT[chiave], p = punti[chiave];
+  chiudiPannello();
+  const p = punti[chiave];
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const dest = p.clone().addScaledVector(dir, DISTANZA_MIN + 0.5);
+  dest.y = Math.max(dest.y, p.y + 1.5);
+  // schermo verticale: il pannello occupa la meta' bassa, quindi il punto va inquadrato nella parte alta
+  const mira = verticale() ? p.clone().add(V(0, -3.2, 0)) : p;
+  if (verticale()) dest.y += -3.2;
+  vola(dest, mira, 2.6, undefined, riattiva);
+  attesaPannello = setTimeout(() => {
+    if (modo !== 'esplora') return;
+    riempiPannello(chiave);
+    clearTimeout(attesaChiusura);
+    pannello.hidden = false;
+    pannello.getBoundingClientRect();          // stato iniziale applicato prima della transizione d'apertura
+    pannello.classList.add('aperto');
+  }, RIDUCI_MOTO ? 0 : RITARDO_PANNELLO);
+}
+function riempiPannello(chiave) {
+  const info = HOTSPOT[chiave];
   document.getElementById('p-titolo').textContent = info.titolo;
   document.getElementById('p-testo').textContent = info.testo;
   const etichetta = document.getElementById('p-etichetta');
@@ -472,17 +497,18 @@ function apriHotspot(chiave) {
   } else {
     foto.textContent = 'Fotografie in preparazione';
   }
-  pannello.hidden = false;
-  const dir = camera.position.clone().sub(controls.target).normalize();
-  const dest = p.clone().addScaledVector(dir, DISTANZA_MIN + 0.5);
-  dest.y = Math.max(dest.y, p.y + 1.5);
-  // schermo verticale: il pannello occupa la meta' bassa, quindi il punto va inquadrato nella parte alta
-  const mira = verticale() ? p.clone().add(V(0, -3.2, 0)) : p;
-  if (verticale()) dest.y += -3.2;
-  vola(dest, mira, 2.6, undefined, riattiva);
 }
-function chiudiPannello() { pannello.hidden = true; }
-document.getElementById('chiudi').addEventListener('click', chiudiPannello);
+// chiusura coerente con l'apertura: il foglio si ritira (breve, simmetrico) e solo dopo esce dal layout;
+// `subito` quando la scena esce dallo schermo
+function chiudiPannello(subito = false) {
+  clearTimeout(attesaPannello);
+  if (pannello.hidden) return;
+  pannello.classList.remove('aperto');
+  clearTimeout(attesaChiusura);
+  if (subito || RIDUCI_MOTO) { pannello.hidden = true; return; }
+  attesaChiusura = setTimeout(() => { if (!pannello.classList.contains('aperto')) pannello.hidden = true; }, DURATA_CHIUSURA);
+}
+document.getElementById('chiudi').addEventListener('click', () => chiudiPannello());
 addEventListener('keydown', e => { if (e.key === 'Escape') chiudiPannello(); });
 
 const proj = new THREE.Vector3();
@@ -607,7 +633,7 @@ window.scena3D = {
   tornaAEsplorare() { aggiornaFase(); vistaRavvicinata(true); },
   pausa(si) {
     si = !!si;
-    if (si) chiudiPannello();
+    if (si) chiudiPannello(true);
     if (si === inPausa) return;
     inPausa = si; tPrec = performance.now();
     renderer.setAnimationLoop(si ? null : ciclo);

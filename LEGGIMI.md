@@ -2,6 +2,27 @@
 
 Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
 
+## Motion design (v0.10)
+
+Backup: `Web_Prototipo_backup_v0.9`. Nessuna libreria aggiunta: solo CSS (transition, clip-path) e API native
+(IntersectionObserver, requestAnimationFrame). Invariati GLB, terreno, luci, percorso della camera, foto, tipografia, palette.
+- Sistema condiviso (`:root` in index.html): durate `--m-breve` 0,45 s, `--m-medio` 0,9 s, `--m-lungo` 1,3 s; curve
+  `--e-entra` (decelerazione) e `--e-morbido` (andata e ritorno); passo `--sfalsa` 90 ms. `--lento` ora e' `--e-entra`.
+- Uscita dalla scena: `--u` (0-1, sito.js) cresce solo dopo lo sgancio dello sticky; la scena scorre piu' lenta e si
+  attenua, la sua interfaccia svanisce nel primo terzo, la carta sale con un bordo sfumato. Reversibile, legata allo scroll.
+- Fotografie: `data-foto="maschera"` (ritratto, camera, stube, terrazza), `"panorama"` (maschera orizzontale),
+  `"dissolvenza"` (secondarie). Parallasse `data-parallasse` solo su panorama del rifugio e copertina della stube
+  (ingrandimento 10%, spostamento max 4%: mai bordi scoperti); spento sotto i 961 px.
+- Titoli: parole raggruppate per riga (mai lettere), le righe salgono in sequenza; senza JS il titolo e' testo normale.
+- Pannello hotspot: la camera parte subito, il foglio compare dopo 0,85 s, poi foto (+0,18 s), etichetta, titolo, testo;
+  chiusura simmetrica 0,45 s; mai bloccante.
+- Stati nascosti solo con `.js` (classe impostata subito in `<head>`); con `prefers-reduced-motion` tutto e' fermo e visibile.
+- Corretto: su schermi verticali bassi (es. 383x553) l'invito d'arrivo copriva rifugio e punti; ora testo ridotto e zoom
+  sotto la testata.
+
+Verifica: sequenze misurate con `document.getAnimations()`, parallasse senza bordi scoperti, CLS 0, nessun errore in console.
+Video (rallentato x3-x8 dove indicato): `anteprime/motion-design-verifica.gif`.
+
 ## Avvicinamento ed esplorazione in un'unica esperienza (v0.9)
 
 Backup: `Web_Prototipo_backup_v0.8.1`. Il pulsante "Esplora gli ambienti" non esiste piu'.
