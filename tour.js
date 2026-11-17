@@ -1,0 +1,23 @@
+// Rifugio delle Cime - unica sorgente di verita' per il tour guidato dallo scorrimento.
+// Il progresso si ricava solo dalla posizione effettiva della sezione #inizio e dall'altezza reale del suo contenitore
+// sticky: p = 1 coincide esattamente con il momento in cui lo sticky si sgancia e la scena lascia il posto alle sezioni.
+// main.js (camera) e sito.js (interfaccia) leggono entrambi da qui: nessuno stato duplicato.
+export const tour = document.getElementById('inizio');
+export const sticky = tour.querySelector('.tour-sticky');
+
+// distanza di scorrimento durante la quale lo sticky resta agganciato
+export function corsaTour() { return Math.max(0, tour.offsetHeight - sticky.offsetHeight); }
+
+// 0 = rifugio lontano, 1 = fine del tour (lo sticky si sgancia subito dopo)
+export function progressoTour() {
+  const corsa = corsaTour();
+  if (corsa < 1) return 0;
+  return Math.min(1, Math.max(0, -tour.getBoundingClientRect().top / corsa));
+}
+
+// posizione di scorrimento assoluta della fine del tour (usata solo dai pulsanti espliciti)
+export function fineTour() { return tour.getBoundingClientRect().top + scrollY + corsaTour(); }
+
+// la camera completa il percorso all'88%: l'ultimo tratto e' una sosta all'arrivo, con l'invito a esplorare,
+// prima che la scena lasci il posto alle sezioni fotografiche
+export const FINE_CAMERA = 0.88;

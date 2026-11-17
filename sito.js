@@ -1,9 +1,9 @@
 // Rifugio delle Cime - la pagina attorno alla scena 3D: tour guidato dallo scorrimento, testata, menu, comparsa delle
 // sezioni e convivenza tra lo scorrimento della pagina e l'esplorazione 3D. Nessuna libreria.
+import { tour, progressoTour, corsaTour, FINE_CAMERA } from './tour.js';
 const html = document.documentElement;
 html.classList.add('js');
 const canvas = document.getElementById('scena');
-const tour = document.getElementById('inizio');
 const primaSezione = document.getElementById('rifugio');
 const testata = document.getElementById('testata');
 const menu = document.getElementById('menu');
@@ -11,34 +11,20 @@ const apriMenu = document.getElementById('apri-menu');
 const chiudiMenu = document.getElementById('chiudi-menu');
 const RIDUCI_MOTO = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// altezza della schermata del tour = altezza della finestra (il renderer lavora su innerHeight). Su smartphone le piccole
-// variazioni dovute alla barra del browser vengono ignorate, cosi' la pagina non salta mentre si scorre.
-let ultimaL = 0, ultimaH = 0;
-function misura() {
-  if (innerWidth !== ultimaL || Math.abs(innerHeight - ultimaH) > 140) {
-    ultimaL = innerWidth; ultimaH = innerHeight;
-    html.style.setProperty('--h3d', `${innerHeight}px`);
-  }
-}
-misura();
-
-// ---------- progresso del tour ----------
-// stesso calcolo usato da main.js per la camera: quanto della corsa della sezione (altezza - una schermata) e' stato scorso
-function progresso() {
-  const r = tour.getBoundingClientRect(), corsa = r.height - innerHeight;
-  return corsa > 1 ? Math.min(1, Math.max(0, -r.top / corsa)) : 0;
-}
-// (gli eventi scroll arrivano gia' al ritmo dei fotogrammi: l'aggiornamento e' diretto e leggero, una sola variabile CSS)
+// ---------- interfaccia del tour ----------
+// stesso valore che guida la camera (tour.js): --p regola titolo, avanzamento e invito finale; nessuno stato proprio
 function aggiornaTour() {
-  const p = progresso();
+  const p = progressoTour();
   tour.style.setProperty('--p', p.toFixed(4));
-  html.classList.toggle('arrivato', p > 0.94 || RIDUCI_MOTO);
+  // l'invito e' attivo solo nella sosta finale, finche' lo sticky e' agganciato (oltre la fine la scena sta gia' uscendo)
+  const agganciato = -tour.getBoundingClientRect().top <= corsaTour() + 1;
+  html.classList.toggle('arrivato', (p >= FINE_CAMERA - 0.04 && agganciato) || RIDUCI_MOTO);
 }
 addEventListener('scroll', aggiornaTour, { passive: true });
-addEventListener('resize', () => { misura(); aggiornaTour(); });
+addEventListener('resize', aggiornaTour);
 aggiornaTour();
 
-// "Salta il tour": si arriva direttamente alla prima sezione, senza attraversare (e quindi senza riprodurre) il percorso 3D
+// "Salta il tour" (azione esplicita): un solo salto alla prima sezione, senza attraversare il percorso 3D
 function vaiAllaPrimaSezione() {
   scrollTo({ top: primaSezione.getBoundingClientRect().top + scrollY - 72, behavior: 'instant' });
   primaSezione.querySelector('h2')?.setAttribute('tabindex', '-1');
@@ -48,8 +34,8 @@ document.getElementById('salta').addEventListener('click', e => { e.preventDefau
 
 // ---------- due modalita' che non si disturbano ----------
 // - pagina: rotella e dita scorrono il sito (e guidano il tour); i controlli 3D sono spenti, sul canvas touch-action pan-y;
-// - esplorazione 3D: la pagina resta ferma alla fine del tour, rotella e dita guidano solo la camera; si esce con
-//   "Esci dall'esplorazione" e lo scorrimento riprende.
+// - esplorazione 3D (solo dall'invito finale, con lo sticky agganciato): la pagina resta ferma dov'e', rotella e dita
+//   guidano solo la camera; "Esci dall'esplorazione" riattiva lo scorrimento. Nessuno scorrimento automatico.
 function modalita() {
   const esplora = document.body.classList.contains('esplora') || document.body.classList.contains('in-volo');
   html.classList.toggle('bloccato', esplora || !menu.hidden);
@@ -57,12 +43,6 @@ function modalita() {
 }
 new MutationObserver(modalita).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 modalita();
-// l'esplorazione parte con la scena agganciata a tutto schermo, esattamente alla fine del percorso
-document.addEventListener('click', e => {
-  if (!e.target.closest('#esplora')) return;
-  const fine = tour.getBoundingClientRect().top + scrollY + tour.offsetHeight - innerHeight;
-  if (Math.abs(scrollY - fine) > 1) scrollTo({ top: fine, behavior: 'instant' });
-}, true);
 
 // la scena 3D si ferma quando il tour esce dallo schermo (nessun costo mentre si leggono le sezioni)
 new IntersectionObserver(([v]) => window.scena3D?.pausa(!v.isIntersecting)).observe(tour);

@@ -2,6 +2,31 @@
 
 Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
 
+## Correzione strutturale del tour (v0.8.1)
+
+Transizione 3D → sezioni instabile (la scena ricompariva, la camera saltava). Cause trovate:
+1. il progresso usava `innerHeight`, ma lo sticky aveva un'altezza diversa (variabile JS `--h3d`, aggiornata a scatti,
+   piu' `min-height`): lo sticky si sganciava prima o dopo p = 1;
+2. uno stato camera duplicato e smorzato (`pTour`) inseguiva lo scroll: con scroll veloce la scena usciva prima che la
+   camera arrivasse e, tornando indietro, la camera saltava;
+3. dopo la pausa del rendering restava visibile un fotogramma vecchio;
+4. la sosta all'arrivo durava circa il 6% della corsa;
+5. il clic su "Esplora" faceva uno `scrollTo` calcolato su `innerHeight`; il canvas era dimensionato sulla finestra.
+
+Correzione:
+- `tour.js` e' l'unica sorgente di verita': `progressoTour()` = −top della sezione / (altezza sezione − altezza sticky).
+  p = 1 coincide esattamente con lo sgancio dello sticky. Camera (main.js) e interfaccia (sito.js) leggono solo da qui.
+- Altezze solo in CSS (`350svh` / sticky `100dvh`), nessuna misura JS.
+- La camera e' una funzione pura del progresso (`posaTour(p)`): nessuno smorzamento, nessuno stato; avvicinamento con
+  crescita percepita uniforme (interpolazione sulla distanza inversa); percorso completato a p = 0,88, poi sosta.
+- Canvas dimensionato con ResizeObserver sul suo contenitore; al ritorno dalla pausa si disegna subito un fotogramma.
+- Nessuno scorrimento automatico tranne i pulsanti espliciti ("Salta il tour", "Continua", voci del menu).
+- "Salta il tour" sfuma con lo stesso `--p` che fa comparire l'invito finale: i due non si sovrappongono.
+
+Verifica in Chrome (registro per fotogramma, oltre 12.000 fotogrammi): zero distacchi dello sticky prima di p = 1, zero
+sezioni visibili prima della fine, zero ricomparse della scena; Salta il tour porta il bordo del tour esattamente sotto
+la testata; nessun errore in console. Video: `anteprime/tour-scroll-verifica.gif`.
+
 ## Tour guidato dallo scorrimento (v0.8)
 
 La copia di sicurezza della v0.7 è in `Web_Prototipo_backup_v0.7`.

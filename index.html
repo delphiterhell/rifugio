@@ -38,7 +38,6 @@
     --sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --lento: cubic-bezier(0.25, 0.1, 0.25, 1);
     --spazio: clamp(24px, 6vw, 112px);
-    --h3d: 100vh;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; scroll-padding-top: 72px; }
@@ -56,8 +55,10 @@
   /* ---------- tour 3D: sezione alta 3,5 schermate (2,5 di percorso), scena sticky a tutto schermo ----------
      Nessun antenato ha overflow o transform: il body scorre normalmente e lo sticky resta agganciato per tutto il percorso.
      --p (0-1) e' il progresso del tour, aggiornato da sito.js durante lo scorrimento. */
-  .tour { --p: 0; position: relative; height: calc(var(--h3d) * 3.5); background: var(--antracite); }
-  .tour-sticky { position: sticky; top: 0; height: var(--h3d); min-height: 480px; overflow: hidden; }
+  /* Altezze solo in unita' di viewport, mai calcolate da script: lo sticky occupa sempre l'area visibile (dvh) e il
+     progresso (tour.js) si misura su queste stesse altezze reali, quindi p = 1 coincide con lo sgancio dello sticky. */
+  .tour { --p: 0; position: relative; height: 350vh; height: 350svh; background: var(--antracite); }
+  .tour-sticky { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
   #scena { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .velo { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 2.4s var(--lento);
     background:
@@ -146,7 +147,8 @@
     opacity: 0; transition: opacity 0.6s var(--lento), color 0.4s; }
   .salta::after { content: ""; width: 1px; height: 14px; background: currentColor; }
   .salta:hover { color: var(--avorio); }
-  body.pronto .salta { opacity: 1; }
+  /* sparisce con lo stesso progresso che fa comparire l'invito finale: i due non si sovrappongono mai */
+  body.pronto .salta { opacity: clamp(0, calc((0.8 - var(--p)) * 10), 1); transition: color 0.4s; }
   html.arrivato .salta, body.esplora .salta, body.in-volo .salta { opacity: 0; pointer-events: none; }
 
   /* avanzamento del tour: una linea sottile sul bordo destro */
@@ -158,7 +160,8 @@
 
   /* arrivo: alla fine del percorso, l'invito a entrare negli ambienti (oppure a continuare) */
   .arrivo { position: absolute; z-index: 3; left: var(--spazio); bottom: clamp(28px, 5vh, 56px); max-width: 420px;
-    opacity: clamp(0, calc((var(--p) - 0.86) * 8), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.86) * 8), 1)) * 16px)); pointer-events: none; }
+    /* compare mentre la camera conclude il percorso (FINE_CAMERA = 0,88 in tour.js) e resta durante la sosta finale */
+    opacity: clamp(0, calc((var(--p) - 0.8) * 10), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.8) * 10), 1)) * 16px)); pointer-events: none; }
   html.arrivato .arrivo { pointer-events: auto; }
   body.esplora .arrivo, body.in-volo .arrivo { opacity: 0; pointer-events: none; }
   .arrivo .occhiello { margin-bottom: 16px; }
@@ -346,7 +349,7 @@
   /* ---------- schermi verticali ---------- */
   @media (max-aspect-ratio: 1/1) {
     .velo { background: linear-gradient(180deg, rgba(17,19,22,0.62) 0%, rgba(17,19,22,0.12) 32%, rgba(17,19,22,0) 52%, rgba(17,19,22,0.55) 100%); }
-    .tour { height: calc(var(--h3d) * 3); }
+    .tour { height: 300vh; height: 300svh; }
     .hero { left: 28px; right: 28px; top: max(96px, calc(env(safe-area-inset-top) + 76px)); transform: none; max-width: none; text-align: center; }
     body.esplora .hero, body.in-volo .hero { transform: translateY(12px); }
     .occhiello { margin-bottom: 20px; font-size: 10px; letter-spacing: 0.32em; }
@@ -410,7 +413,7 @@
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     /* nessun percorso animato: la scena resta ferma su una schermata, con accesso diretto all'esplorazione e ai contenuti */
-    .tour { height: var(--h3d); }
+    .tour { height: 100vh; height: 100dvh; }
     .arrivo { opacity: 1; transform: none; pointer-events: auto; }
     .arrivo .occhiello, .arrivo h2, .arrivo-testo { display: none; }
     .salta, .scorri, .avanzamento { display: none; }
