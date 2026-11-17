@@ -2,6 +2,14 @@
 
 Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
 
+## Smartphone (v0.11)
+
+Backup: `Web_Prototipo_backup_v0.10`. Regole solo in `@media (max-width: 600px), (max-height: 500px) and (orientation: landscape)`:
+il desktop non cambia. Homepage compatta; all'arrivo nessun titolo, solo "Trascina per esplorare · Tocca un ambiente"
+(sparisce al primo tocco) e "Continua a scoprire"; comandi tondi a destra (zoom, vista ravvicinata); atmosfere compatte
+solo in esplorazione; scheda ambiente dal basso max 45% (50% su telefoni bassi), di lato in orizzontale; sezioni con
+titoli 32-40 px e testi 15,5-17 px. Verificato a 320x568, 375x667, 390x844, 430x932, 844x390 e movimento ridotto (simulato).
+
 ## Motion design (v0.10)
 
 Backup: `Web_Prototipo_backup_v0.9`. Nessuna libreria aggiunta: solo CSS (transition, clip-path) e API native

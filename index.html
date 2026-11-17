@@ -185,6 +185,7 @@
   .continua { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-size: 10.5px; letter-spacing: 0.3em; text-transform: uppercase;
     color: var(--avorio-2); transition: color 0.4s; }
   .continua::after { content: "↓"; letter-spacing: 0; }
+  .suggerimento { display: none; }
   .continua:hover { color: var(--avorio); }
 
   /* ---------- esplorazione: vista ravvicinata, zoom dedicato e ritorno dalle sezioni ---------- */
@@ -493,6 +494,131 @@
     #arrivare .corpo { margin-top: 28px; }
   }
 
+  /* ================= smartphone (verticale fino a 600 px, orizzontale fino a 500 px di altezza) =================
+     Gerarchia ripensata per lo schermo piccolo: il paesaggio e il rifugio restano protagonisti; testi brevi e piccoli,
+     pochi comandi sempre visibili, nessun titolo sopra il modello all'arrivo. Il desktop non e' toccato da queste regole. */
+  @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+    :root { --spazio: 20px; }
+    .testata { padding: max(8px, env(safe-area-inset-top)) 16px 8px; }
+    .marchio { gap: 10px; font-size: 11.5px; letter-spacing: 0.22em; }
+    .marchio::before { width: 14px; }
+    .apri-menu { gap: 10px; font-size: 9.5px; letter-spacing: 0.24em; }
+    .salta { font-size: 9.5px; letter-spacing: 0.24em; }
+    .scorri { display: flex; gap: 8px; font-size: 9px; letter-spacing: 0.24em; white-space: nowrap; }
+    .scorri::after { height: 22px; }
+    .avanzamento { height: 64px; margin-top: -32px; right: 8px; }
+
+    /* arrivo: niente titolo ne' descrizione sopra il modello; restano un'indicazione breve e i comandi */
+    .arrivo { top: 0; right: 0; bottom: 0; left: 0; max-width: none; transform: none; text-align: center; }
+    .arrivo .occhiello, .arrivo h2, .arrivo-testo { display: none; }
+    .arrivo .azioni { display: block; }
+    .suggerimento { display: block; position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 14px; white-space: nowrap;
+      font-size: 10.5px; letter-spacing: 0.06em; color: var(--avorio); background: var(--antracite-vetro); backdrop-filter: blur(6px); border-radius: 999px;
+      opacity: 0; pointer-events: none; transition: opacity var(--m-medio) var(--e-entra); }
+    body.esplora .suggerimento { opacity: 1; }
+    html.esplorato .suggerimento { opacity: 0; transition-duration: var(--m-breve); }
+    .continua { position: absolute; white-space: nowrap; font-size: 10px; letter-spacing: 0.24em; }
+    /* vista ravvicinata: pulsante tondo come lo zoom, nella stessa colonna di comandi (il nome resta per l'accessibilita') */
+    .arrivo .ricentra { position: absolute; width: 44px; height: 44px; min-height: 0; border-radius: 50%; border: 1px solid var(--avorio-4);
+      background: rgba(29,32,36,0.32); backdrop-filter: blur(4px); font-size: 0; letter-spacing: 0; color: var(--avorio-2); }
+    .arrivo .ricentra::before { content: ""; position: absolute; inset: 14px; border: 1px solid currentColor; border-radius: 50%; }
+    .arrivo .ricentra::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: currentColor; }
+    .zoom { right: 10px; flex-direction: column; }
+
+    /* atmosfere: compatte e solo durante l'esplorazione (durante l'avvicinamento la scena resta libera) */
+    .atmosfere { padding: 0 2px; transition: opacity var(--m-medio) var(--e-entra); }
+    body.pronto .atmosfere { opacity: 0; pointer-events: none; }
+    body.pronto.esplora .atmosfere { opacity: 1; pointer-events: auto; }
+    .tour-sticky:has(.pannello.aperto) .atmosfere { opacity: 0; pointer-events: none; }
+    .atmosfere button { min-height: 40px; padding: 0 9px; font-size: 9px; letter-spacing: 0.16em; }
+    .atmosfere button::after { left: 9px; right: 9px; bottom: 9px; }
+
+    /* scheda dell'ambiente: compatta, testi brevi, scorrevole solo se serve */
+    .pannello { overscroll-behavior: contain; }
+    .pannello .testo { padding: 14px 18px 18px; }
+    .pannello .etichetta { margin-bottom: 6px; font-size: 9px; }
+    .pannello h2 { font-size: 24px; margin-bottom: 6px; }
+    .pannello p { font-size: 14px; line-height: 1.55; }
+    .pannello .chiudi { top: 10px; right: 10px; width: 44px; height: 44px; }
+    .pannello .chiudi::before, .pannello .chiudi::after { left: 15px; right: 15px; }
+    .torna-esplora { padding: 0 16px; font-size: 9.5px; letter-spacing: 0.22em; }
+  }
+
+  /* ---- smartphone verticale ---- */
+  @media (max-width: 600px) {
+    /* homepage: titolo piu' piccolo e compatto in alto, il paesaggio occupa il resto */
+    .hero { left: 20px; right: 20px; top: max(72px, calc(env(safe-area-inset-top) + 60px)); }
+    .hero .occhiello { margin-bottom: 12px; font-size: 9px; letter-spacing: 0.28em; }
+    .hero h1 { font-size: clamp(28px, 8.6vw, 40px); line-height: 1.02; letter-spacing: 0.09em; text-wrap: balance; }
+    .sottotitolo { margin: 10px auto 0; max-width: 260px; font-size: clamp(15px, 4.3vw, 18px); }
+    .scorri { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); }
+    .salta { bottom: max(14px, env(safe-area-inset-bottom)); }
+    /* esplorazione: dal basso atmosfere, "continua", indicazione; a destra una colonna di comandi tondi */
+    .atmosfere { bottom: max(12px, env(safe-area-inset-bottom)); }
+    .continua { left: 50%; transform: translateX(-50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 44px); }
+    .suggerimento { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 96px); }
+    .arrivo .ricentra { right: 10px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 140px); }
+    .zoom { top: auto; transform: none; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 192px); }
+    /* scheda dal basso: al massimo il 45% dello schermo, il rifugio resta visibile sopra */
+    .pannello { top: auto; left: 8px; right: 8px; width: auto; bottom: max(8px, env(safe-area-inset-bottom)); max-height: 45vh; max-height: 45dvh;
+      transform: translate3d(0, 24px, 0); }
+    .pannello.aperto { transform: none; }
+    .pannello .foto { aspect-ratio: 2.2 / 1; }
+
+    /* sezioni editoriali: titoli 32-40 px, testi 15-17 px, spazi verticali contenuti, foto in formato verticale */
+    .sezione { padding-top: 48px; padding-bottom: 52px; }
+    .sezione h2 { font-size: clamp(32px, 9.4vw, 40px); line-height: 1.08; }
+    .sezione h3 { font-size: 21px; }
+    .sezione p { font-size: 15.5px; line-height: 1.7; }
+    .apertura { font-size: 17px !important; }
+    .numero { margin-bottom: 12px; font-size: 9.5px; }
+    #rifugio .intro h2 { margin-bottom: 16px; }
+    #rifugio .ritratto { margin-top: 28px; }
+    #rifugio .ritratto .immagine { aspect-ratio: 4 / 5; }
+    #rifugio .panorama { margin-top: 32px; }
+    #rifugio .panorama .immagine { aspect-ratio: 4 / 3; }
+    #rifugio .citazione { margin-top: 32px; }
+    #rifugio .citazione blockquote { font-size: 20px; }
+    #camere .titolo { margin-bottom: 22px; }
+    #camere .principale .immagine { aspect-ratio: 1 / 1; }
+    #camere .nota-1, #camere .nota-2 { margin-top: 16px; }
+    #camere .seconda { margin-top: 32px; }
+    #stube .copertina { height: 58vh; height: 58svh; min-height: 300px; }
+    #stube .corpo { padding-top: 36px; }
+    #stube .corpo .dettaglio { margin-top: 28px; }
+    #esperienze .titolo p { margin-top: 16px; }
+    #esperienze .terrazza, #esperienze .solarium, #esperienze .panorami { margin-top: 28px; }
+    #esperienze .terrazza .immagine { aspect-ratio: 1 / 1; }
+    #esperienze .panorami .immagine { aspect-ratio: 4 / 3; }
+    #arrivare .corpo { margin-top: 20px; }
+    .torna { margin-top: 32px; }
+  }
+  /* telefoni bassi (320x568, 375x667): scheda un po' piu' alta in proporzione, fotografia piu' sottile */
+  @media (max-width: 600px) and (max-height: 700px) {
+    .pannello { max-height: 50vh; max-height: 50dvh; }
+    .pannello .foto { aspect-ratio: 2.8 / 1; }
+  }
+
+  /* ---- smartphone orizzontale ---- */
+  @media (max-height: 500px) and (orientation: landscape) {
+    .hero { max-width: 56vw; }
+    .hero .occhiello { margin-bottom: 12px; font-size: 9px; }
+    .hero h1 { font-size: clamp(26px, 4.6vw, 38px); }
+    .sottotitolo { margin: 10px 0 0; font-size: 15px; }
+    .scorri { bottom: max(10px, env(safe-area-inset-bottom)); }
+    .scorri::after { height: 16px; }
+    .salta, .continua { left: max(20px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
+    .atmosfere { right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
+    .suggerimento { top: max(60px, calc(env(safe-area-inset-top) + 52px)); }
+    .zoom { right: max(10px, env(safe-area-inset-right)); }
+    .arrivo .ricentra { right: max(10px, env(safe-area-inset-right)); top: calc(50% + 56px); }
+    /* scheda di lato: il rifugio resta visibile a sinistra */
+    .pannello { top: 56px; bottom: max(8px, env(safe-area-inset-bottom)); right: max(8px, env(safe-area-inset-right)); left: auto; width: min(46vw, 380px);
+      max-height: none; transform: translate3d(16px, 0, 0); }
+    .pannello.aperto { transform: none; }
+    .pannello .foto { aspect-ratio: 2.2 / 1; }
+  }
+
   /* ---------- animazioni ridotte ---------- */
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -501,7 +627,7 @@
     .arrivo { opacity: 1; transform: none; }
     .salta, .scorri, .avanzamento { display: none; }
     .js .hero > *, .js body.pronto .hero > * { opacity: 1; transform: none; animation: none; }
-    .hero, .velo, .testata, .atmosfere, .crediti, .scorri, .zoom, .torna-esplora { transition-duration: 0.01s !important; transition-delay: 0s !important; }
+    .hero, .velo, .testata, .atmosfere, .crediti, .scorri, .zoom, .torna-esplora, .suggerimento { transition-duration: 0.01s !important; transition-delay: 0s !important; }
     .scorri::after { animation: none; }
     .menu { animation: none; }
     /* tutti i contenuti subito al loro posto: nessuna maschera, scala, parallasse o sequenza */
@@ -569,6 +695,8 @@
         <p class="occhiello">Sei arrivato</p>
         <h2>Il rifugio, da vicino</h2>
         <p class="arrivo-testo">Scegli un ambiente tra i punti luminosi e trascina per girare intorno al rifugio, oppure continua a scorrere per scoprirlo in fotografia.</p>
+        <!-- solo su smartphone: al posto del titolo e della descrizione, una riga che sparisce alla prima interazione -->
+        <p class="suggerimento">Trascina per esplorare · Tocca un ambiente</p>
         <div class="azioni">
           <a class="continua" href="#rifugio">Continua a scoprire</a>
           <button class="ricentra" id="btn-vista" type="button">Vista ravvicinata</button>

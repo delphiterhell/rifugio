@@ -42,6 +42,12 @@ document.getElementById('salta').addEventListener('click', e => { e.preventDefau
 // Solo il menu a tutto schermo ferma lo scorrimento sotto di se'.
 function bloccaPerMenu() { html.classList.toggle('bloccato', !menu.hidden); }
 
+// smartphone: l'indicazione "Trascina per esplorare · Tocca un ambiente" sparisce alla prima interazione con la scena
+// durante l'esplorazione (trascinamento, tocco di un ambiente, zoom); prima dell'arrivo i tocchi servono a scorrere
+sticky.addEventListener('pointerdown', () => {
+  if (document.body.classList.contains('esplora')) html.classList.add('esplorato');
+}, { passive: true });
+
 // la scena 3D si ferma quando il tour esce dallo schermo (nessun costo mentre si leggono le sezioni)
 new IntersectionObserver(([v]) => window.scena3D?.pausa(!v.isIntersecting)).observe(tour);
 
