@@ -11,13 +11,15 @@ export function corsaTour() { return Math.max(0, tour.offsetHeight - sticky.offs
 // 0 = rifugio lontano, 1 = fine del tour (lo sticky si sgancia subito dopo)
 export function progressoTour() {
   const corsa = corsaTour();
-  if (corsa < 1) return 0;
+  // movimento ridotto: il tour e' una sola schermata, gia' all'arrivo (esplorazione subito disponibile)
+  if (corsa < 1) return 1;
   return Math.min(1, Math.max(0, -tour.getBoundingClientRect().top / corsa));
 }
 
 // posizione di scorrimento assoluta della fine del tour (usata solo dai pulsanti espliciti)
 export function fineTour() { return tour.getBoundingClientRect().top + scrollY + corsaTour(); }
 
-// la camera completa il percorso all'88%: l'ultimo tratto e' una sosta all'arrivo, con l'invito a esplorare,
-// prima che la scena lasci il posto alle sezioni fotografiche
-export const FINE_CAMERA = 0.88;
+// la camera completa il percorso all'80%: da qui l'esplorazione e' attiva da sola (hotspot e rotazione) e l'ultimo
+// tratto e' una sosta stabile all'arrivo, prima che la scena lasci il posto alle sezioni fotografiche.
+// Tutto cio' che compare all'arrivo (invito, hotspot) e' gia' pienamente visibile qui: niente di visibile e' inattivo.
+export const FINE_CAMERA = 0.8;

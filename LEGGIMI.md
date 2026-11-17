@@ -2,6 +2,26 @@
 
 Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
 
+## Avvicinamento ed esplorazione in un'unica esperienza (v0.9)
+
+Backup: `Web_Prototipo_backup_v0.8.1`. Il pulsante "Esplora gli ambienti" non esiste piu'.
+- Fasi decise solo dal progresso dello scorrimento (`aggiornaFase()` in main.js, a ogni fotogramma):
+  avvicinamento (p < 0,8, camera = `posaTour(p)`) ed esplorazione (p >= 0,8: hotspot cliccabili e rotazione attivi da soli).
+  Il percorso della camera e' invariato; termina all'80% dello scorrimento invece che all'88%, cosi' la sosta
+  all'arrivo e' stabile e tutto cio' che si vede (invito, hotspot) e' gia' utilizzabile.
+- Gli hotspot compaiono gradualmente tra p = 0,7 e 0,8; nessun pannello si apre da solo.
+- Hotspot e pannello stanno nel contenitore sticky della scena: scorrono via con essa.
+- Lo scorrimento non e' mai bloccato: la rotella scorre sempre la pagina (zoom con la rotella disattivato), le dita in
+  verticale anche (`touch-action: pan-y`); la rotazione si fa trascinando (in orizzontale sugli schermi touch).
+  Zoom solo con i pulsanti + / − a destra; "Vista ravvicinata" riporta alla posa d'arrivo.
+- "Continua a scoprire ↓" porta alla prima sezione; lasciata la scena compare "Torna a esplorare il rifugio", che salta
+  direttamente all'arrivo con la vista ravvicinata e l'esplorazione attiva, senza ripetere l'avvicinamento.
+- Risalendo sopra l'arrivo la camera, se era stata ruotata, rientra sul percorso con un raccordo sferico intorno al
+  rifugio (0,6-1,6 s) invece di saltare; tornando alle sezioni e poi alla scena, la vista esplorata resta quella lasciata.
+- Movimento ridotto: il tour e' una sola schermata gia' all'arrivo, esplorazione subito attiva (non verificato nel browser).
+
+Verifica: Chrome (desktop) e pannello integrato in emulazione 375x812; video `anteprime/esplorazione-continua-verifica.gif`.
+
 ## Correzione strutturale del tour (v0.8.1)
 
 Transizione 3D → sezioni instabile (la scena ricompariva, la camera saltava). Cause trovate:

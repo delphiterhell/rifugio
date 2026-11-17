@@ -32,23 +32,30 @@ function vaiAllaPrimaSezione() {
 }
 document.getElementById('salta').addEventListener('click', e => { e.preventDefault(); vaiAllaPrimaSezione(); });
 
-// ---------- due modalita' che non si disturbano ----------
-// - pagina: rotella e dita scorrono il sito (e guidano il tour); i controlli 3D sono spenti, sul canvas touch-action pan-y;
-// - esplorazione 3D (solo dall'invito finale, con lo sticky agganciato): la pagina resta ferma dov'e', rotella e dita
-//   guidano solo la camera; "Esci dall'esplorazione" riattiva lo scorrimento. Nessuno scorrimento automatico.
-function modalita() {
-  const esplora = document.body.classList.contains('esplora') || document.body.classList.contains('in-volo');
-  html.classList.toggle('bloccato', esplora || !menu.hidden);
-  canvas.style.touchAction = esplora ? 'none' : 'pan-y';
-}
-new MutationObserver(modalita).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-modalita();
+// ---------- scorrimento e scena 3D non si contendono l'input ----------
+// La pagina non viene mai bloccata dall'esplorazione: la rotella scorre sempre il sito, le dita in verticale anche;
+// la camera gira con il trascinamento (main.js: zoom con la rotella disattivato, touch-action pan-y sul canvas).
+// Solo il menu a tutto schermo ferma lo scorrimento sotto di se'.
+function bloccaPerMenu() { html.classList.toggle('bloccato', !menu.hidden); }
 
 // la scena 3D si ferma quando il tour esce dallo schermo (nessun costo mentre si leggono le sezioni)
 new IntersectionObserver(([v]) => window.scena3D?.pausa(!v.isIntersecting)).observe(tour);
 
-// testata: trasparente sopra la scena, su carta chiara sopra le sezioni
-new IntersectionObserver(([v]) => testata.classList.toggle('solida', !v.isIntersecting), { rootMargin: '-80px 0px 0px 0px' }).observe(tour);
+// testata: trasparente sopra la scena, su carta chiara sopra le sezioni; lasciata la scena compare anche il comando
+// per tornare a esplorare il rifugio
+new IntersectionObserver(([v]) => {
+  testata.classList.toggle('solida', !v.isIntersecting);
+  html.classList.toggle('fuori-scena', !v.isIntersecting);
+}, { rootMargin: '-80px 0px 0px 0px' }).observe(tour);
+
+// "Torna a esplorare il rifugio" (azione esplicita): un solo salto all'arrivo, a meta' della sosta finale, senza
+// ripercorrere l'avvicinamento; main.js riporta la camera alla vista ravvicinata con hotspot e controlli attivi
+document.getElementById('torna-esplora').addEventListener('click', () => {
+  const inizio = tour.getBoundingClientRect().top + scrollY;
+  scrollTo({ top: inizio + corsaTour() * (FINE_CAMERA + 1) / 2, behavior: 'instant' });
+  window.scena3D?.tornaAEsplorare();
+  canvas.focus({ preventScroll: true });
+});
 
 // voce attiva nella navigazione
 const voci = [...document.querySelectorAll('.voci a')];
@@ -62,11 +69,11 @@ new IntersectionObserver(([v]) => { if (v.isIntersecting) voci.forEach(a => a.re
 
 // ---------- menu per smartphone ----------
 function apri() {
-  menu.hidden = false; apriMenu.setAttribute('aria-expanded', 'true'); modalita();
+  menu.hidden = false; apriMenu.setAttribute('aria-expanded', 'true'); bloccaPerMenu();
   chiudiMenu.focus();
 }
 function chiudi(ridaiFuoco = true) {
-  menu.hidden = true; apriMenu.setAttribute('aria-expanded', 'false'); modalita();
+  menu.hidden = true; apriMenu.setAttribute('aria-expanded', 'false'); bloccaPerMenu();
   if (ridaiFuoco) apriMenu.focus();
 }
 apriMenu.addEventListener('click', apri);
