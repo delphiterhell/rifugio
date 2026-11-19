@@ -15,7 +15,7 @@
 <meta name="theme-color" content="#1d2024">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500&family=Tangerine:wght@400;700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&display=swap" rel="stylesheet">
 <style>
   :root {
     /* palette: avorio caldo, antracite, carta e pietra per le sezioni, rame/sabbia molto discreti */
@@ -61,12 +61,12 @@
   :focus-visible { outline: 1px solid var(--sabbia); outline-offset: 5px; }
   .solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-  /* ---------- tour 3D: sezione alta 3,5 schermate (2,5 di percorso), scena sticky a tutto schermo ----------
+  /* ---------- tour 3D: sezione alta 4,5 schermate (3,5 di percorso; 3 su smartphone verticale), scena sticky a tutto schermo ----------
      Nessun antenato ha overflow o transform: il body scorre normalmente e lo sticky resta agganciato per tutto il percorso.
      --p (0-1) e' il progresso del tour, aggiornato da sito.js durante lo scorrimento. */
   /* Altezze solo in unita' di viewport, mai calcolate da script: lo sticky occupa sempre l'area visibile (dvh) e il
      progresso (tour.js) si misura su queste stesse altezze reali, quindi p = 1 coincide con lo sgancio dello sticky. */
-  .tour { --p: 0; position: relative; height: 350vh; height: 350svh; background: var(--antracite); }
+  .tour { --p: 0; position: relative; height: 450vh; height: 450svh; background: var(--antracite); }
   .tour-sticky { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
   #scena { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   /* uscita dalla scena verso le sezioni: --u (0-1) vale 0 per tutto il tour e l'esplorazione e cresce solo dopo lo
@@ -160,7 +160,7 @@
   .salta::after { content: ""; width: 1px; height: 14px; background: currentColor; }
   .salta:hover { color: var(--avorio); }
   /* sparisce con lo stesso progresso che fa comparire l'invito finale: i due non si sovrappongono mai */
-  body.pronto .salta { opacity: clamp(0, calc((0.7 - var(--p)) * 10), 1); transition: color 0.4s; }
+  body.pronto .salta { opacity: clamp(0, calc((0.75 - var(--p)) * 10), 1); transition: color 0.4s; }
   html.arrivato .salta, body.esplora .salta{ opacity: 0; pointer-events: none; }
 
   /* avanzamento del tour: una linea sottile sul bordo destro */
@@ -173,7 +173,7 @@
   /* arrivo: alla fine del percorso, l'invito a entrare negli ambienti (oppure a continuare) */
   .arrivo { position: absolute; z-index: 3; left: var(--spazio); bottom: clamp(28px, 5vh, 56px); max-width: 420px;
     /* compare mentre la camera conclude il percorso (FINE_CAMERA = 0,88 in tour.js) e resta durante la sosta finale */
-    opacity: clamp(0, calc((var(--p) - 0.7) * 10), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.7) * 10), 1)) * 16px)); pointer-events: none; }
+    opacity: clamp(0, calc((var(--p) - 0.75) * 10), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.75) * 10), 1)) * 16px)); pointer-events: none; }
   /* il riquadro resta durante l'esplorazione, ma solo i suoi comandi ricevono il puntatore: il resto della scena si trascina */
   html.arrivato .arrivo .azioni > * { pointer-events: auto; }
   .tour-sticky:has(.pannello.aperto) .arrivo { opacity: 0; pointer-events: none; }
@@ -225,7 +225,7 @@
   /* ---------- hotspot ---------- */
   /* dentro la scena: compaiono gradualmente nell'ultimo tratto dell'avvicinamento (stesso --p della camera) e sono
      pienamente visibili all'arrivo (FINE_CAMERA = 0,88); cliccabili solo in esplorazione */
-  #hotspot { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: clamp(0, calc((var(--p) - 0.7) * 10), 1); }
+  #hotspot { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: clamp(0, calc((var(--p) - 0.75) * 10), 1); }
   .hotspot { pointer-events: none; }
   body.esplora .hotspot { pointer-events: auto; }
   .hotspot { position: absolute; z-index: 2; left: 0; top: 0; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent;
@@ -361,7 +361,7 @@
   #rifugio .ritratto img { object-position: 28% 50%; }
   #rifugio .panorama { grid-column: 1 / -1; margin-top: clamp(64px, 7vw, 112px); }
   #rifugio .panorama .immagine { aspect-ratio: 21 / 9; max-height: 68vh; }
-  #rifugio .panorama img { object-position: 50% 62%; }
+  #rifugio .panorama img { object-position: 50% 42%; }
   #rifugio .citazione { grid-column: 3 / span 8; margin-top: clamp(48px, 5vw, 80px); text-align: center; }
   #rifugio .citazione blockquote { margin: 0; font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(24px, 2.1vw, 34px); line-height: 1.32; color: var(--inchiostro); text-wrap: balance; }
 
@@ -401,7 +401,9 @@
   #esperienze .solarium .immagine { aspect-ratio: 4 / 5; max-height: 58vh; }
   #esperienze .solarium img { object-position: 38% 50%; }
   #esperienze .panorami { grid-column: 3 / span 8; margin-top: clamp(56px, 6vw, 96px); }
-  #esperienze .panorami .immagine { aspect-ratio: 21 / 9; max-height: 50vh; }
+  #esperienze .panorami .immagine { aspect-ratio: 16 / 9; max-height: 64vh; }
+  /* panorama: cime in alto e la figura sul crinale in basso restano entrambe nell'inquadratura */
+  #esperienze .panorami img { object-position: 52% 46%; }
 
   /* 05 come arrivare */
   #arrivare { background: var(--antracite); color: var(--avorio); }
@@ -421,7 +423,7 @@
   /* ---------- schermi verticali ---------- */
   @media (max-aspect-ratio: 1/1) {
     .velo { background: linear-gradient(180deg, rgba(17,19,22,0.62) 0%, rgba(17,19,22,0.12) 32%, rgba(17,19,22,0) 52%, rgba(17,19,22,0.55) 100%); }
-    .tour { height: 300vh; height: 300svh; }
+    .tour { height: 400vh; height: 400svh; }
     .hero { left: 28px; right: 28px; top: max(96px, calc(env(safe-area-inset-top) + 76px)); transform: none; max-width: none; text-align: center; }
     body.esplora .hero{ transform: translateY(12px); }
     .occhiello { margin-bottom: 20px; font-size: 10px; letter-spacing: 0.32em; }
@@ -637,6 +639,58 @@
     .pannello { transition: none !important; }
     #scena, #hotspot { transform: none; }
   }
+  /* ---------- prova: carattere dei titoli Para (solo titoli; testi, didascalie e menu restano invariati) ----------
+     Un solo peso e nessun corsivo: niente grassetto o corsivo simulati, le parti in <em> restano diritte.
+     (TAN Paradiso, provato prima, e' ancora in caratteri/: basta rimettere il suo nome qui sotto.) */
+  @font-face { font-family: "Para"; src: url("caratteri/ParaRegular.woff2") format("woff2"), url("caratteri/ParaRegular.woff") format("woff");
+    font-weight: 400; font-style: normal; font-display: swap; }
+  @font-face { font-family: "TAN Paradiso"; src: url("caratteri/TAN-PARADISO-Regular.otf") format("opentype");
+    font-weight: 400; font-style: normal; font-display: swap; }
+  .hero h1, .sezione h2, .arrivo h2, .pannello h2 { font-family: "TAN Paradiso", var(--serif); font-weight: 400; font-synthesis: none; }
+  .sezione h2 em { font-style: normal; }
+  /* carattere gia' largo di suo: la spaziatura pensata per Cormorant lo allargava troppo */
+  .hero h1 { letter-spacing: 0.02em; padding-top: 0.12em; text-wrap: balance; }
+  /* prova: titolo d'apertura in maiuscolo/minuscolo invece che tutto maiuscolo (spaziatura neutra per il minuscolo) */
+  .hero h1 { text-transform: none; letter-spacing: 0; }
+  /* prova: Tangerine (calligrafico, Google Fonts) per le scritte secondarie: nome nel caricamento e nella testata,
+     occhiello "Pale di San Martino". Un corsivo non va in maiuscolo ne' spaziato, e ha l'occhio molto piccolo:
+     dimensioni circa doppie rispetto al maiuscoletto di prima. */
+  .marchio, .caricamento .nome, .hero .occhiello { font-family: "Tangerine", var(--serif); font-weight: 700; text-transform: none; letter-spacing: 0.01em; }
+  .marchio { font-size: 27px; line-height: 1; }
+  .caricamento .nome { font-size: 46px; }
+  .hero .occhiello { font-size: 25px; line-height: 1.1; color: var(--avorio); }
+  @media (max-width: 960px) { .marchio { font-size: 25px; } }
+  @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+    .marchio { font-size: 23px; }
+    .hero .occhiello { font-size: 22px; margin-bottom: 6px; }
+  }
+  /* ascendenti molto alti: un po' d'aria tra l'occhiello e il titolo */
+  .sezione h2 { padding-top: 0.16em; line-height: 1.1; }
+
+  /* prova: Tangerine anche per i titoli, al posto di TAN Paradiso. L'occhio di Tangerine e' circa la meta' di un serif
+     normale: i titoli sono ingranditi di circa 1,6 volte per avere lo stesso peso visivo; righe piu' strette. */
+  .hero h1, .sezione h2, .arrivo h2, .pannello h2 { font-family: "Tangerine", var(--serif); font-weight: 700; letter-spacing: 0; }
+  .hero h1 { font-size: clamp(76px, 9vw, 150px); line-height: 0.86; padding-top: 0; }
+  .sezione h2 { font-size: clamp(58px, 6.2vw, 96px); line-height: 0.95; padding-top: 0.04em; }
+  .arrivo h2 { font-size: clamp(54px, 5vw, 74px); line-height: 0.95; }
+  .pannello h2 { font-size: 60px; line-height: 0.95; }
+  @media (max-width: 960px) { .sezione h2 { font-size: clamp(52px, 12vw, 68px); } }
+  @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+    .pannello h2 { font-size: 40px; }
+  }
+  @media (max-width: 600px) {
+    .hero h1 { font-size: clamp(50px, 14.5vw, 64px); }
+    .sezione h2 { font-size: clamp(52px, 14.5vw, 64px); }
+  }
+  @media (max-height: 500px) and (orientation: landscape) { .hero h1 { font-size: clamp(44px, 7.5vw, 62px); } }
+
+  /* prova: Bodoni Moda (Google Fonts, con dimensione ottica automatica) per tutto il resto: testi, sottotitoli, menu,
+     occhielli, comandi (Scorri, Salta il tour, atmosfere, Continua), didascalie. I titoli e il nome restano in Tangerine.
+     Bodoni non ha pesi sotto il 400: i testi prima in Inter 300 diventano 400. */
+  :root { --sans: "Bodoni Moda", "Didot", "Bodoni 72", serif; --serif: "Bodoni Moda", "Didot", "Bodoni 72", serif; }
+  body { font-optical-sizing: auto; }
+  /* sottotitolo "Un luogo sospeso tra le Dolomiti." come i testi: Bodoni diritto, non corsivo */
+  .sottotitolo, .menu .nota { font-style: normal; font-weight: 400; }
 </style>
 <!-- segna subito che lo script e' attivo: gli stati iniziali delle animazioni valgono solo con .js (nessun lampo di
      contenuto visibile che poi sparisce; senza JavaScript tutto resta visibile) -->
@@ -712,7 +766,6 @@
         <button class="chiudi" type="button" id="chiudi" aria-label="Chiudi"></button>
         <figure class="foto" id="p-foto">Fotografie in preparazione</figure>
         <div class="testo">
-          <p class="etichetta" id="p-etichetta">Il rifugio</p>
           <h2 id="p-titolo"></h2>
           <p id="p-testo"></p>
         </div>
@@ -736,7 +789,6 @@
     <section class="sezione" id="rifugio" aria-labelledby="t-rifugio">
       <div class="griglia">
         <div class="intro" data-rivela>
-          <p class="numero">01 · Il rifugio</p>
           <h2 id="t-rifugio">A 2.570 metri, <em>dove finisce il sentiero</em></h2>
           <p class="apertura">Una casa di pietra e larice appoggiata su un ripiano di roccia, sotto le pareti delle Pale di San Martino.</p>
           <p>Si arriva a piedi, con il passo lento della salita. Dentro, il legno trattiene il calore della giornata; fuori, la luce cambia ora per ora sulle guglie. Il Rifugio delle Cime è un luogo immaginario, pensato per raccontare l’atmosfera di un rifugio dolomitico.</p>
@@ -750,10 +802,10 @@
         </figure>
         <figure class="panorama" data-foto="panorama" data-parallasse>
           <div class="immagine">
-            <img src="foto/rifugio-tramonto-800.webp" srcset="foto/rifugio-tramonto-800.webp 800w, foto/rifugio-tramonto.webp 1600w" sizes="100vw"
-              width="1600" height="900" loading="lazy" decoding="async" alt="Il rifugio al tramonto, ai piedi di una grande parete dolomitica">
+            <img src="foto/rifugio-reale-800.webp" srcset="foto/rifugio-reale-800.webp 800w, foto/rifugio-reale.webp 1600w" sizes="100vw"
+              width="1600" height="1067" loading="lazy" decoding="async" alt="Un rifugio di pietra su uno sperone roccioso, ai piedi di alte pareti dolomitiche, sotto un cielo blu con grandi nuvole">
           </div>
-          <figcaption class="didascalia">Il rifugio al tramonto, dal modello tridimensionale.</figcaption>
+          <figcaption class="didascalia">Il rifugio sul suo sperone di roccia, sotto le pareti.</figcaption>
         </figure>
         <div class="citazione" data-rivela>
           <blockquote>Qui la sera arriva più tardi: l’ultima luce resta sulle pareti quando il sentiero è già in ombra.</blockquote>
@@ -765,7 +817,6 @@
     <section class="sezione" id="camere" aria-labelledby="t-camere">
       <div class="griglia">
         <div class="titolo" data-rivela>
-          <p class="numero">02 · Le camere</p>
           <h2 id="t-camere">Dormire sotto le travi, <em>con le cime alla finestra</em></h2>
         </div>
         <figure class="principale" data-foto="maschera">
@@ -799,7 +850,6 @@
             width="1606" height="979" loading="lazy" decoding="async" alt="La stube: tavoli di legno, la stufa accesa e una finestra sulle montagne">
         </div>
         <div class="titolo" data-rivela="2">
-          <p class="numero">03 · La stube</p>
           <h2 id="t-stube">Il cuore caldo <em>del rifugio</em></h2>
         </div>
       </div>
@@ -810,7 +860,10 @@
             <p>È il luogo in cui si torna dopo la giornata: si appendono gli zaini, si scambiano due parole con chi è salito da un altro versante, si guarda la sera arrivare dalla finestra.</p>
           </div>
           <figure class="dettaglio" data-foto="dissolvenza">
-            <div class="immagine segnaposto"><span>Fotografia in arrivo</span></div>
+            <div class="immagine">
+              <img src="foto/dettaglio-stube.webp" width="1129" height="1393" loading="lazy" decoding="async"
+                alt="Dettagli della stube" style="width:100%;height:100%;object-fit:cover;display:block">
+            </div>
             <figcaption class="didascalia">Dettagli della sala.</figcaption>
           </figure>
         </div>
@@ -821,7 +874,6 @@
     <section class="sezione" id="esperienze" aria-labelledby="t-esperienze">
       <div class="griglia">
         <div class="titolo" data-rivela>
-          <p class="numero">04 · Esperienze</p>
           <h2 id="t-esperienze">Vivere <em>la montagna</em></h2>
           <p class="apertura">La terrazza di legno, il solarium e, tutt’intorno, le pareti delle Dolomiti.</p>
         </div>
@@ -839,8 +891,12 @@
           </div>
           <figcaption class="didascalia">Il solarium, sul lato est.</figcaption>
         </figure>
-        <figure class="panorami" data-foto="dissolvenza">
-          <div class="immagine segnaposto"><span>Panorami dolomitici · fotografia in arrivo</span></div>
+        <figure class="panorami" data-foto="panorama">
+          <div class="immagine">
+            <img src="foto/panorama-pale-800.webp" srcset="foto/panorama-pale-800.webp 800w, foto/panorama-pale.webp 1600w" sizes="(max-width: 960px) 100vw, 66vw"
+              width="1600" height="1067" loading="lazy" decoding="async" alt="Le pareti delle Pale di San Martino illuminate dalla luce radente, sotto un cielo scuro; in basso una piccola figura controluce sul crinale">
+          </div>
+          <figcaption class="didascalia">Le Pale di San Martino, nell'ultima luce.</figcaption>
         </figure>
       </div>
     </section>
@@ -849,7 +905,6 @@
     <section class="sezione" id="arrivare" aria-labelledby="t-arrivare">
       <div class="griglia">
         <div class="titolo" data-rivela>
-          <p class="numero">05 · Come arrivare</p>
           <h2 id="t-arrivare">Si sale <em>a piedi</em></h2>
         </div>
         <div class="corpo" data-rivela="2">

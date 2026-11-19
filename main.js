@@ -26,21 +26,21 @@ const ATMOSFERE = {
     cielo: { alto: '#2f63ab', orizzonte: '#bfd4ec', basso: '#8d9cb0', alone: '#fff6e0', aloneForza: 0.25 },
     ambiente: { cielo: '#cfe0ff', suolo: '#7a7264', int: 1.15 },
     nebbia: { col: '#b6c7da', vicino: 350, lontano: 2800 },
-    esposizione: 1.0, finestre: 0.0, portico: 0.0, bagliore: 0.0,
+    esposizione: 1.0, finestre: 0.0, portico: 0.0, bagliore: 0.0, stelle: 0,
   },
   tramonto: {
     sole: { az: 245, el: 4, int: 2.6, col: '#ffad72' },
     cielo: { alto: '#2b4a82', orizzonte: '#efa878', basso: '#615f72', alone: '#ffb27a', aloneForza: 0.55 },
     ambiente: { cielo: '#8fa5d6', suolo: '#574843', int: 0.65 },
     nebbia: { col: '#b9978e', vicino: 260, lontano: 2300 },
-    esposizione: 1.15, finestre: 0.35, portico: 0.0, bagliore: 0.12,
+    esposizione: 1.15, finestre: 0.35, portico: 0.0, bagliore: 0.12, stelle: 0,
   },
   orablu: {
     sole: { az: 252, el: -3.5, int: 0.0, col: '#9db4ff' },
     cielo: { alto: '#0b1733', orizzonte: '#3f5d92', basso: '#1a2133', alone: '#6a7fb8', aloneForza: 0.2 },
     ambiente: { cielo: '#7493d6', suolo: '#1c2130', int: 0.62 },
     nebbia: { col: '#2b3f66', vicino: 160, lontano: 1700 },
-    esposizione: 1.55, finestre: 1.0, portico: 1.0, bagliore: 0.5,
+    esposizione: 1.55, finestre: 1.0, portico: 1.0, bagliore: 0.5, stelle: 1,
   },
 };
 const DURATA_TRANSIZIONE = 1.8;
@@ -115,14 +115,52 @@ const cieloMat = new THREE.ShaderMaterial({
   uniforms: {
     alto: { value: new THREE.Color() }, orizzonte: { value: new THREE.Color() }, basso: { value: new THREE.Color() },
     alone: { value: new THREE.Color() }, aloneForza: { value: 0 }, dirSole: { value: new THREE.Vector3(0, 1, 0) },
+    stelle: { value: 0 },
   },
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform vec3 alto, orizzonte, basso, alone; uniform float aloneForza; uniform vec3 dirSole; varying vec3 vDir;
+  // Stelle procedurali dentro il cielo: dipendono solo dalla direzione di vista (la sfera segue la camera), quindi stanno
+  // sulla volta celeste senza parallasse e compaiono solo dove il cielo e' visibile (montagne e rifugio lo coprono).
+  // Griglia sulle sei facce di un cubo: in ogni cella al massimo una stella, posizione e luminosita' pseudo-casuali;
+  // due strati (molte stelle deboli, poche piu' luminose), densita' modulata a grande scala, lieve colore per stella.
+  // Raggio mai sotto la dimensione di un pixel, con energia conservata: nessuno sfarfallio ("glitter") muovendo la camera.
+  fragmentShader: `uniform vec3 alto, orizzonte, basso, alone; uniform float aloneForza; uniform vec3 dirSole; uniform float stelle; varying vec3 vDir;
+    vec3 hash32(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+    vec3 strato(vec3 d, float celle, float probabilita, float minimo, float massimo, float pixel){
+      vec3 a = abs(d); vec2 uv; float faccia;
+      if (a.x >= a.y && a.x >= a.z) { uv = d.zy / a.x; faccia = d.x > 0.0 ? 1.0 : 2.0; }
+      else if (a.y >= a.z) { uv = d.xz / a.y; faccia = d.y > 0.0 ? 3.0 : 4.0; }
+      else { uv = d.xy / a.z; faccia = d.z > 0.0 ? 5.0 : 6.0; }
+      vec2 p = (uv * 0.5 + 0.5) * celle, cella = floor(p);
+      vec3 h = hash32(cella + faccia * 1013.0);
+      if (h.x > probabilita) return vec3(0.0);
+      vec3 k = hash32(cella * 1.37 + faccia * 517.0 + 11.0);
+      vec2 centro = cella + 0.25 + 0.5 * k.xy;                  // la stella resta tutta dentro la sua cella
+      // ogni stella e' un punto grande circa un pixel: la "grandezza" percepita viene solo dalla luminosita'
+      float r = pixel * 1.1;
+      float dist = length(p - centro);
+      float luce = mix(minimo, massimo, pow(h.y, 6.0)) * smoothstep(r, 0.0, dist);
+      vec3 tinta = mix(vec3(0.82, 0.88, 1.0), vec3(1.0, 0.92, 0.80), h.z);   // da bianco-azzurro a bianco caldo
+      return tinta * luce;
+    }
     void main(){
       float h = vDir.y;
       vec3 c = h > 0.0 ? mix(orizzonte, alto, pow(smoothstep(0.0, 0.55, h), 0.8)) : mix(orizzonte, basso, smoothstep(0.0, -0.25, h));
       float s = max(dot(normalize(vDir), normalize(dirSole)), 0.0);
       c += alone * aloneForza * (pow(s, 8.0) * 0.6 + pow(s, 64.0)) * smoothstep(-0.15, 0.05, h);
+      if (stelle > 0.001 && h > 0.0) {
+        vec3 d = normalize(vDir);
+        // visibilita': nulla vicino all'orizzonte (foschia) e dove il cielo e' ancora chiaro
+        float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float vis = stelle * smoothstep(0.03, 0.2, h) * (1.0 - smoothstep(0.03, 0.16, lum));
+        // densita' non uniforme: variazione lenta sulla volta, senza bande regolari
+        float zona = 0.6 + 0.4 * sin(d.x * 4.1 + sin(d.z * 3.3) * 1.7) * cos(d.y * 3.7 - d.z * 2.3);
+        zona *= 0.75 + 0.25 * sin(d.x * 11.0 + d.y * 7.0) * sin(d.z * 9.0 - d.y * 5.0);
+        float pixel = length(fwidth(d));
+        // molte stelle appena percettibili, poche piu' brillanti (nessuna abbagliante: niente bagliore del bloom)
+        vec3 luce = strato(d, 260.0, 0.32 * zona, 0.03, 0.3, pixel * 130.0)
+                  + strato(d, 70.0, 0.16 * zona * zona, 0.3, 1.2, pixel * 35.0);
+        c += luce * vis;
+      }
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -137,7 +175,11 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 let envRT = null;
 function aggiornaRiflessi() {
   const vecchio = envRT;
+  // i riflessi usano il cielo senza stelle (punti minuscoli: nei riflessi sfocati sarebbero solo rumore)
+  const stelleOra = cieloMat.uniforms.stelle.value;
+  cieloMat.uniforms.stelle.value = 0;
   envRT = pmrem.fromScene(cieloScena, 0.02, 1, 1000);
+  cieloMat.uniforms.stelle.value = stelleOra;
   scene.environment = envRT.texture;
   if (vecchio) vecchio.dispose();
 }
@@ -177,7 +219,7 @@ function statoDa(cfg) {
     alone: new THREE.Color(cfg.cielo.alone), aloneForza: cfg.cielo.aloneForza,
     ambCielo: new THREE.Color(cfg.ambiente.cielo), ambSuolo: new THREE.Color(cfg.ambiente.suolo), ambInt: cfg.ambiente.int,
     nebbiaCol: new THREE.Color(cfg.nebbia.col), nebbiaVic: cfg.nebbia.vicino, nebbiaLon: cfg.nebbia.lontano,
-    esposizione: cfg.esposizione, finestre: cfg.finestre, portico: cfg.portico, bagliore: cfg.bagliore,
+    esposizione: cfg.esposizione, finestre: cfg.finestre, portico: cfg.portico, bagliore: cfg.bagliore, stelle: cfg.stelle ?? 0,
   };
 }
 function interpola(a, b, t) {
@@ -189,6 +231,8 @@ function interpola(a, b, t) {
     ambCielo: a.ambCielo.clone().lerp(b.ambCielo, t), ambSuolo: a.ambSuolo.clone().lerp(b.ambSuolo, t), ambInt: L(a.ambInt, b.ambInt, t),
     nebbiaCol: a.nebbiaCol.clone().lerp(b.nebbiaCol, t), nebbiaVic: L(a.nebbiaVic, b.nebbiaVic, t), nebbiaLon: L(a.nebbiaLon, b.nebbiaLon, t),
     esposizione: L(a.esposizione, b.esposizione, t), finestre: L(a.finestre, b.finestre, t), portico: L(a.portico, b.portico, t), bagliore: L(a.bagliore, b.bagliore, t),
+    // le stelle compaiono tardi (quando il cielo e' gia' scuro) e spariscono presto (appena schiarisce)
+    stelle: L(a.stelle, b.stelle, b.stelle > a.stelle ? t * t * t : 1 - Math.pow(1 - t, 3)),
   };
 }
 const materialiFinestre = [];
@@ -198,6 +242,7 @@ function applica(s) {
   sole.color.copy(s.soleCol);
   cieloMat.uniforms.alto.value.copy(s.alto); cieloMat.uniforms.orizzonte.value.copy(s.orizzonte); cieloMat.uniforms.basso.value.copy(s.basso);
   cieloMat.uniforms.alone.value.copy(s.alone); cieloMat.uniforms.aloneForza.value = s.aloneForza; cieloMat.uniforms.dirSole.value.copy(s.dir);
+  cieloMat.uniforms.stelle.value = s.stelle;
   ambiente.color.copy(s.ambCielo); ambiente.groundColor.copy(s.ambSuolo); ambiente.intensity = s.ambInt;
   scene.fog.color.copy(s.nebbiaCol); scene.fog.near = s.nebbiaVic; scene.fog.far = s.nebbiaLon;
   renderer.toneMappingExposure = s.esposizione;
@@ -253,7 +298,8 @@ const riattiva = () => { if (modo === 'esplora') controls.enabled = true; };
 let rientro = null;             // raccordo breve dalla posa esplorata al percorso, quando si risale sopra l'arrivo
 function aggiornaFase() {
   if (modo === 'carica') return;
-  const arrivato = progressoTour() >= FINE_CAMERA - 1e-4;
+  // l'esplorazione parte quando lo scorrimento e' all'arrivo E la camera ci e' davvero arrivata (niente salti di posa)
+  const arrivato = progressoTour() >= FINE_CAMERA - 1e-4 && (pCam === null || pCam >= FINE_CAMERA - 0.002);
   if (arrivato && modo === 'tour') entraEsplorazione();
   else if (!arrivato && modo === 'esplora') esciEsplorazione();
 }
@@ -266,6 +312,7 @@ function entraEsplorazione() {
     const s = posaTour(1);
     vola(s.pos, s.tgt, 0.7, s.fov, riattiva);
   } else {
+    pCam = Math.max(pCam ?? FINE_CAMERA, FINE_CAMERA); velCam = 0;
     cameraTour();                 // la camera e' gia' sulla posa d'arrivo: i controlli partono da qui
     controls.enabled = true;
   }
@@ -278,7 +325,7 @@ function esciEsplorazione() {
   document.body.classList.remove('esplora');
   // la camera puo' essere stata ruotata: rientra sul percorso con un raccordo morbido invece di saltare
   // durata proporzionale a quanto la vista si era allontanata dal percorso (angolo intorno al rifugio e distanza)
-  const s = posaTour(progressoTour());
+  const s = posaTour(pCam ?? progressoTour());
   const angolo = camera.position.clone().sub(controls.target).angleTo(s.pos.clone().sub(s.tgt));
   const durata = THREE.MathUtils.clamp(0.6 + angolo / Math.PI * 2 + camera.position.distanceTo(s.pos) / 60, 0.6, 1.6);
   rientro = { pos: camera.position.clone(), tgt: controls.target.clone(), fov: camera.fov, t0: performance.now(), durata };
@@ -318,11 +365,12 @@ function mescolaPose(a, b, k) {
 }
 
 // ---------- tour: avvicinamento guidato dallo scorrimento della pagina ----------
-// La posa della camera e' una funzione pura del progresso letto da tour.js (unica sorgente, ricavata dalla posizione
-// effettiva dello scorrimento): nessuno stato proprio, nessuno smorzamento, nessuna animazione a tempo. Quindi la camera
-// si ferma esattamente quando si ferma lo scorrimento, torna indietro risalendo, e la scena mostrata corrisponde sempre
-// alla posizione della pagina, anche rientrando nel tour dalle sezioni sottostanti.
+// Lo scorrimento (tour.js, unica sorgente) definisce il progresso OBIETTIVO; la camera lo insegue con uno smorzamento
+// critico indipendente dal frame rate (aggiornaProgressoCamera), mai oltre l'obiettivo: niente rimbalzi ne' oscillazioni.
+// La posa e' poi una funzione pura del progresso della camera (posaTour): fermando lo scorrimento la camera rallenta e si
+// ferma, tornando indietro ripercorre lo stesso tragitto. Salti espliciti della pagina (pulsanti) riallineano subito.
 const CENTRO_RIFUGIO = V(0, 3, 2);
+const CAMPIONI_PERCORSO = 256;
 let curveTour = null, chiaveTour = '';
 function curve() {
   const chiave = `${verticale() ? 'v' : 'o'}${Math.round(larg() / alt() * 20)}`;
@@ -332,32 +380,79 @@ function curve() {
   const q = inquadraturaHome(), a = q.p1;
   const b = verticale() ? VISTA_30M.clone().sub(TARGET_BASE).multiplyScalar(0.9).add(TARGET_BASE) : vistaEsplorazione();
   const fineSguardo = verticale() ? TARGET_BASE.clone().add(V(0, -6.5, 0)) : TARGET_BASE.clone();
-  // posizione: curva morbida dal punto lontano alla vista ravvicinata, sempre alta sopra il versante;
-  // sguardo: dalla torre (rifugio nel terzo inferiore) al portico, con passaggi intermedi per tenere il rifugio in quadro
-  const m1 = a.clone().lerp(b, 0.36).add(V(0, 4, 0)), m2 = a.clone().lerp(b, 0.72).add(V(0, 3, 0));
-  const g1 = q.t1.clone().lerp(fineSguardo, 0.5), g2 = q.t1.clone().lerp(fineSguardo, 0.86);
-  curveTour = {
-    pos: new THREE.CatmullRomCurve3([a.clone(), m1, m2, b], false, 'centripetal'),
-    tgt: new THREE.CatmullRomCurve3([q.t1.clone(), g1, g2, fineSguardo], false, 'centripetal'),
-    f0: q.fov,
-    d0: a.distanceTo(CENTRO_RIFUGIO), d1: b.distanceTo(CENTRO_RIFUGIO),
-  };
+  // posizione: curva morbida dal punto lontano alla vista ravvicinata, sempre alta sopra il versante, con un leggero arco
+  // laterale verso est (lato in cui il terreno scende) per non ridursi a uno zoom in linea retta.
+  // Punti di controllo equidistanti (1/3, 2/3) su entrambe le curve: nessun tratto compresso.
+  const dir = b.clone().sub(a); const lato = V(dir.z, 0, -dir.x).normalize();
+  const m1 = a.clone().lerp(b, 1 / 3).add(V(0, 4, 0)).addScaledVector(lato, 4);
+  const m2 = a.clone().lerp(b, 2 / 3).add(V(0, 3, 0)).addScaledVector(lato, 2.5);
+  // sguardo: dalla torre (rifugio nel terzo inferiore) al portico; nei punti intermedi lo sguardo e' gia' piu' vicino al
+  // rifugio (0,48 e 0,82 del tragitto) per tenerlo in quadro durante l'avvicinamento
+  const g1 = q.t1.clone().lerp(fineSguardo, 0.48), g2 = q.t1.clone().lerp(fineSguardo, 0.82);
+  const pos = new THREE.CatmullRomCurve3([a.clone(), m1, m2, b], false, 'centripetal');
+  const tgt = new THREE.CatmullRomCurve3([q.t1.clone(), g1, g2, fineSguardo], false, 'centripetal');
+  pos.arcLengthDivisions = tgt.arcLengthDivisions = 400;
+  // tabella (calcolata una volta per formato di schermo): distanza dal rifugio lungo il percorso, parametrizzato per
+  // lunghezza d'arco (velocita' uniforme tra un segmento e l'altro); resa monotona per poterla invertire
+  const distanze = new Float32Array(CAMPIONI_PERCORSO + 1), tmp = new THREE.Vector3();
+  for (let i = 0; i <= CAMPIONI_PERCORSO; i++) {
+    const d = pos.getPointAt(i / CAMPIONI_PERCORSO, tmp).distanceTo(CENTRO_RIFUGIO);
+    distanze[i] = i ? Math.min(d, distanze[i - 1]) : d;
+  }
+  curveTour = { pos, tgt, distanze, f0: q.fov, d0: distanze[0], d1: distanze[CAMPIONI_PERCORSO] };
   chiaveTour = chiave;
   return curveTour;
 }
-function posaTour(p) {
-  const c = curve();
-  // la camera completa il percorso all'88% dello scorrimento (FINE_CAMERA); l'ultimo tratto e' la sosta all'arrivo
-  const t = THREE.MathUtils.clamp(p / FINE_CAMERA, 0, 1);
-  // avanzamento percepito regolare: la grandezza apparente del rifugio va come 1/distanza, quindi si interpola l'inverso
-  // della distanza (con partenza e arrivo morbidi) e si ricava il punto della curva corrispondente
-  const e = t * 0.6 + sinusoide(t) * 0.4;
-  const d = 1 / (1 / c.d0 + e * (1 / c.d1 - 1 / c.d0));
-  const k = THREE.MathUtils.clamp((c.d0 - d) / (c.d0 - c.d1), 0, 1);
-  return { pos: c.pos.getPoint(k), tgt: c.tgt.getPoint(k), fov: THREE.MathUtils.lerp(c.f0, fovEsplorazione(), k) };
+// punto del percorso (0-1, per lunghezza d'arco) alla distanza d dal rifugio: ricerca binaria nella tabella
+function puntoAllaDistanza(c, d) {
+  const t = c.distanze; let lo = 0, hi = CAMPIONI_PERCORSO;
+  if (d >= t[0]) return 0;
+  if (d <= t[hi]) return 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t[mid] >= d) lo = mid; else hi = mid; }
+  const f = t[lo] === t[hi] ? 0 : (t[lo] - d) / (t[lo] - t[hi]);
+  return (lo + f) / CAMPIONI_PERCORSO;
 }
+// andamento lungo il tour: partenza gia' in movimento (0,75), velocita' massima a meta', frenata progressiva all'arrivo
+// (0,3 della velocita' media: si rallenta senza fermarsi del tutto, quindi nessun tratto di scroll "a vuoto")
+const andamento = t => ((-0.95 * t + 1.2) * t + 0.75) * t;
+function posaTour(p, out) {
+  const c = curve();
+  // la camera completa il percorso a FINE_CAMERA dello scorrimento; l'ultimo tratto e' la sosta all'arrivo
+  const e = andamento(THREE.MathUtils.clamp(p / FINE_CAMERA, 0, 1));
+  // distanza dal rifugio in progressione geometrica: a metri costanti il rifugio "esploderebbe" alla fine, in 1/distanza
+  // i metri si concentrerebbero all'inizio; la via di mezzo da' un avvicinamento regolare da drone
+  const u = puntoAllaDistanza(c, c.d0 * Math.pow(c.d1 / c.d0, e));
+  out ??= { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 0 };
+  c.pos.getPointAt(u, out.pos); c.tgt.getPointAt(u, out.tgt);
+  out.fov = THREE.MathUtils.lerp(c.f0, fovEsplorazione(), e);
+  return out;
+}
+// smorzamento critico (stessa formula di SmoothDamp), indipendente dal frame rate e senza superare mai l'obiettivo
+const TEMPO_SMORZAMENTO = 0.55;     // s: tempo indicativo per raggiungere l'obiettivo dopo uno scatto della rotella
+// se la PAGINA si sposta di oltre il 30% del tour in un solo fotogramma e' un salto esplicito (Salta il tour, menu,
+// Torna a esplorare): la camera si riallinea subito invece di sorvolare tutto il percorso. Uno scroll veloce, anche
+// rapidissimo, avanza di pochi punti percentuali per fotogramma e resta smorzato.
+const SALTO_ESPLICITO = 0.3;
+let pCam = null, velCam = 0, pPrecedente = null;
+function aggiornaProgressoCamera(dt) {
+  const p = progressoTour();
+  const salto = pPrecedente !== null && Math.abs(p - pPrecedente) > SALTO_ESPLICITO;
+  pPrecedente = p;
+  if (pCam === null || RIDUCI_MOTO || salto) { pCam = p; velCam = 0; return; }
+  dt = Math.min(dt, 0.1);            // un fotogramma lento non deve diventare un balzo
+  if (!(dt > 0)) return;
+  const omega = 2 / TEMPO_SMORZAMENTO, x = omega * dt;
+  const esp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const scarto = pCam - p, temp = (velCam + omega * scarto) * dt;
+  velCam = (velCam - omega * temp) * esp;
+  let nuovo = p + (scarto + temp) * esp;
+  if ((p - pCam > 0) === (nuovo > p)) { nuovo = p; velCam = 0; }
+  if (Math.abs(nuovo - p) < 1e-5 && Math.abs(velCam) < 1e-4) { nuovo = p; velCam = 0; }
+  pCam = nuovo;
+}
+const _posa = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 0 };
 function cameraTour() {
-  let s = posaTour(progressoTour());
+  let s = posaTour(pCam ?? progressoTour(), _posa);
   if (rientro) {
     const k = morbido(Math.min(1, (performance.now() - rientro.t0) / (RIDUCI_MOTO ? 300 : rientro.durata * 1000)));
     s = { ...mescolaPose(rientro, s, k), fov: THREE.MathUtils.lerp(rientro.fov, s.fov, k) };
@@ -602,6 +697,7 @@ function ciclo() {
     camera.fov = THREE.MathUtils.lerp(volo.f0, volo.f1, k); camera.updateProjectionMatrix();
     if (t >= 1) { controls.target.copy(volo.t1p); camera.lookAt(volo.t1p); const fine = volo.fine; volo = null; if (fine) fine(); }
   } else if (modo === 'tour') {
+    aggiornaProgressoCamera(dt);
     cameraTour();
   } else if (modo === 'esplora') {
     controls.update();
@@ -620,7 +716,7 @@ function ciclo() {
 
 // accesso per la diagnostica dalla console del browser (solo prototipo)
 window.__mulaz = { scene, camera, controls, renderer, materialiFinestre, portico, scegliAtmosfera, punti, ciclo, get modo() { return modo; }, composer, get ambiente() { return testAmbiente; },
-  posaTour, progressoTour, apriHotspot, get volo() { return volo; },
+  posaTour, progressoTour, apriHotspot, get volo() { return volo; }, get pCam() { return pCam; }, quotaTerreno, aggiornaProgressoCamera,
   saltaIntro() { /* il tour non ha piu' un'introduzione a tempo */ } };
 
 // pagina: quando la scena 3D esce dallo schermo (scorrendo verso le sezioni) il disegno si ferma; lo stato
@@ -630,12 +726,13 @@ window.scena3D = {
   get modo() { return modo; },
   // "Torna a esplorare il rifugio": la pagina e' gia' stata portata all'arrivo (sito.js); qui la camera torna subito alla
   // vista ravvicinata, senza ripetere l'avvicinamento
-  tornaAEsplorare() { aggiornaFase(); vistaRavvicinata(true); },
+  tornaAEsplorare() { pCam = null; aggiornaFase(); vistaRavvicinata(true); },
   pausa(si) {
     si = !!si;
     if (si) chiudiPannello(true);
     if (si === inPausa) return;
     inPausa = si; tPrec = performance.now();
+    if (!si) { pCam = null; pPrecedente = null; rientro = null; }   // rientrando nella scena la camera si allinea subito allo scorrimento
     renderer.setAnimationLoop(si ? null : ciclo);
     // rientrando nel tour si disegna subito la posa corrispondente allo scorrimento attuale: mai un fotogramma vecchio
     if (!si) ciclo();

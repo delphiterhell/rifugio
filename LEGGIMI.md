@@ -2,6 +2,30 @@
 
 Rifugio alpino immaginario. Repository: https://github.com/delphiterhell/rifugio
 
+## Cielo stellato dell'ora blu (v0.13, in prova)
+
+Backup: `Web_Prototipo_backup_v0.12`. Stelle procedurali nel fragment shader del cielo (`cieloMat`, main.js): dipendono
+solo dalla direzione di vista, quindi stanno sulla volta senza parallasse e compaiono solo dove il cielo e' visibile.
+Nessuna mesh o punto in piu'. Griglia sulle facce di un cubo (una stella al massimo per cella), due strati (molte deboli,
+poche piu' luminose), densita' modulata a grande scala, lieve tinta per stella, ogni stella grande circa un pixel.
+Visibilita' = parametro `stelle` dell'atmosfera (giorno 0, tramonto 0, ora blu 1) x altezza sull'orizzonte x buio del
+cielo locale; nelle transizioni compaiono tardi e spariscono presto. Esclusa dai riflessi (PMREM). Esposizione invariata.
+
+## Avvicinamento da drone (v0.12, in prova)
+
+Backup: `Web_Prototipo_backup_v0.11`. Cause misurate prima della correzione: velocita' lungo il percorso variabile di 7
+volte (legge 1/distanza: metri concentrati all'inizio), uno scatto di rotella spostava la camera fino a 7 m in un
+fotogramma (camera funzione pura dello scroll, senza smorzamento), rotazione che si dimezzava a p = 0,37 (giunzione della
+Catmull-Rom percorsa per parametro). Non FPS (4-6 ms per fotogramma), non OrbitControls (spenti nel tour).
+- Tour 450svh (3,5 schermate di percorso), 400svh su verticale; arrivo a FINE_CAMERA = 0,85.
+- Percorso per lunghezza d'arco (`getPointAt`) con tabella distanza->punto calcolata una volta per formato; distanza in
+  progressione geometrica; andamento con partenza in movimento e frenata finale (`andamento`); leggero arco laterale.
+- Smorzamento critico del progresso (`aggiornaProgressoCamera`, stile SmoothDamp, 0,55 s), mai oltre l'obiettivo;
+  salti espliciti della pagina (>30% in un fotogramma) riallineano subito. L'esplorazione parte quando anche la camera e'
+  arrivata. Nessuna allocazione per fotogramma nel tour.
+- Rimossi gli occhielli numerati delle sezioni ("01 · Il rifugio"...) e "Ambiente 01 di 06" nelle schede.
+Video: `anteprime/avvicinamento-drone-verifica.gif`.
+
 ## Smartphone (v0.11)
 
 Backup: `Web_Prototipo_backup_v0.10`. Regole solo in `@media (max-width: 600px), (max-height: 500px) and (orientation: landscape)`:

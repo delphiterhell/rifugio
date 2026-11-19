@@ -22,4 +22,5 @@ export function fineTour() { return tour.getBoundingClientRect().top + scrollY +
 // la camera completa il percorso all'80%: da qui l'esplorazione e' attiva da sola (hotspot e rotazione) e l'ultimo
 // tratto e' una sosta stabile all'arrivo, prima che la scena lasci il posto alle sezioni fotografiche.
 // Tutto cio' che compare all'arrivo (invito, hotspot) e' gia' pienamente visibile qui: niente di visibile e' inattivo.
-export const FINE_CAMERA = 0.8;
+// (0,85 con il tour piu' lungo: la sosta resta circa mezza schermata, senza tratti di scroll "a vuoto")
+export const FINE_CAMERA = 0.85;
