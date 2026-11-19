@@ -4,3 +4,6 @@ desktop.ini
 .DS_Store
 *.tmp
 node_modules/
+
+# registrazioni di verifica: troppo pesanti per Cloudflare Pages (limite 25 MB)
+anteprime/*.gif
