@@ -527,10 +527,8 @@
     .arrivo .ricentra::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: currentColor; }
     .zoom { right: 10px; flex-direction: column; }
 
-    /* atmosfere: compatte e solo durante l'esplorazione (durante l'avvicinamento la scena resta libera) */
+    /* atmosfere: compatte, sempre disponibili (anche durante l'avvicinamento) */
     .atmosfere { padding: 0 2px; transition: opacity var(--m-medio) var(--e-entra); }
-    body.pronto .atmosfere { opacity: 0; pointer-events: none; }
-    body.pronto.esplora .atmosfere { opacity: 1; pointer-events: auto; }
     .tour-sticky:has(.pannello.aperto) .atmosfere { opacity: 0; pointer-events: none; }
     .atmosfere button { min-height: 40px; padding: 0 9px; font-size: 9px; letter-spacing: 0.16em; }
     .atmosfere button::after { left: 9px; right: 9px; bottom: 9px; }
@@ -553,8 +551,8 @@
     .hero .occhiello { margin-bottom: 12px; font-size: 9px; letter-spacing: 0.28em; }
     .hero h1 { font-size: clamp(28px, 8.6vw, 40px); line-height: 1.02; letter-spacing: 0.09em; text-wrap: balance; }
     .sottotitolo { margin: 10px auto 0; max-width: 260px; font-size: clamp(15px, 4.3vw, 18px); }
-    .scorri { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); }
-    .salta { bottom: max(14px, env(safe-area-inset-bottom)); }
+    .scorri { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px); }
+    .salta { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 46px); }
     /* esplorazione: dal basso atmosfere, "continua", indicazione; a destra una colonna di comandi tondi */
     .atmosfere { bottom: max(12px, env(safe-area-inset-bottom)); }
     .continua { left: 50%; transform: translateX(-50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 44px); }
@@ -775,8 +773,8 @@
       <div class="avanzamento" aria-hidden="true"><i></i></div>
       <div class="atmosfere" role="group" aria-label="Atmosfera">
         <button type="button" data-atmosfera="giorno" aria-pressed="false">Giorno</button>
-        <button type="button" data-atmosfera="tramonto" aria-pressed="false">Tramonto</button>
-        <button type="button" data-atmosfera="orablu" aria-pressed="true">Ora blu</button>
+        <button type="button" data-atmosfera="tramonto" aria-pressed="true">Tramonto</button>
+        <button type="button" data-atmosfera="orablu" aria-pressed="false">Ora blu</button>
       </div>
     </div>
   </section>

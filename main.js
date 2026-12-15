@@ -250,7 +250,7 @@ function applica(s) {
   portico.intensity = s.portico * 6.0;
   bloom.strength = s.bagliore;
 }
-let stato = statoDa(ATMOSFERE.orablu);
+let stato = statoDa(ATMOSFERE.tramonto);
 let transizione = null;
 function scegliAtmosfera(nome, immediata = false) {
   const a = statoDa(ATMOSFERE[nome]);
@@ -517,7 +517,7 @@ Promise.all([loader.loadAsync('asset/terreno_web.glb'), loader.loadAsync('asset/
     portico.target.position.copy(punti.luce_portico).add(V(0, -2.0, 1.0));
   }
   creaHotspot();
-  scegliAtmosfera('orablu', true);
+  scegliAtmosfera('tramonto', true);
   modo = 'tour';                                  // la camera segue subito lo scorrimento attuale (anche a meta' tour)
   aggiornaFase();                                 // caricando gia' all'arrivo (o con movimento ridotto) l'esplorazione e' subito attiva
   document.getElementById('caricamento').classList.add('finito');
